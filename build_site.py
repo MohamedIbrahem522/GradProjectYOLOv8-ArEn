@@ -60,6 +60,9 @@ def main() -> None:
     (SITE / "static").mkdir(parents=True, exist_ok=True)
 
     app = (ROOT / "live.html").read_text(encoding="utf-8")
+    # Inline the stylesheet so the static build needs no extra path and no build step.
+    css = (ROOT / "design.css").read_text(encoding="utf-8")
+    app = app.replace('<link rel="stylesheet" href="/static/design.css">', "<style>\n" + css + "\n</style>")
     (SITE / "index.html").write_text(fill(app, arabic, "photo"), encoding="utf-8")
     (SITE / "live.html").write_text(fill(app, arabic, "camera"), encoding="utf-8")
 
