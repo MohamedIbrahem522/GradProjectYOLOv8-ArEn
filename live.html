@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f172a'/%3E%3Crect x='7' y='9' width='18' height='14' rx='2' fill='none' stroke='%2338e08a' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2338e08a'/%3E%3C/svg%3E">
-<title>Live Camera Detection - YOLOv8</title>
+<title>كشف الأجسام بالكاميرا - YOLOv8</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Noto Sans Arabic", "Geeza Pro", Tahoma, sans-serif;
          background: #0f172a; color: #e6edf7; -webkit-text-size-adjust: 100%; }
   .wrap { max-width: 880px; margin: 0 auto; padding: 28px 16px 56px; }
   h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: -0.4px; }
@@ -55,63 +55,81 @@
     .stage video { max-height: 52vh; }
     button, select { font-size: 15px; }
   }
+
+  .fileinput { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+               overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .filepick { background: #24314f; color: #e6edf7; border-radius: 9px; padding: 11px 16px;
+              font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex;
+              align-items: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fileinput:focus-visible + .filepick { outline: 2px solid #7fb0ff; outline-offset: 2px; }
+  /* language toggle */
+  .seg { display: inline-flex; border: 1px solid #24314f; border-radius: 9px; overflow: hidden; }
+  .segbtn { background: #16203a; color: #9fb0c9; border-radius: 0; padding: 10px 14px; font-weight: 600; }
+  .segbtn[aria-pressed="true"] { background: #2f6df6; color: #fff; }
+  /* direction-agnostic overlay so RTL keeps the canvas over the video */
+  .stage canvas { left: auto; top: auto; inset: 0; }
+  @media (max-width: 480px) {
+    .controls .seg { width: 100%; }
+    .controls .segbtn { flex: 1; padding: 11px 8px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Live camera detection</h1>
-  <p class="lead">YOLOv8n runs inside this browser tab. Point the camera at something and the boxes follow it
-  as it moves. The frames are never uploaded, so this works without waiting for the server.</p>
+  <h1 id="tTitle">كشف الأجسام من الكاميرا</h1>
+  <p class="lead" id="tLead">موديل YOLOv8n يشتغل داخل المتصفح على جهازك. وجّه الكاميرا نحو أي شيء، وستتحرك
+  الإطارات معه لحظة بلحظة. الصور لا تُرفع إلى السيرفر إطلاقًا، فالكشف يتم على جهازك مباشرة.</p>
 
   <div class="card">
     <div class="row controls">
-      <button id="startBtn">Start camera</button>
-      <button id="switchBtn" class="secondary" hidden>Switch camera</button>
-      <button id="stopBtn" class="secondary" hidden>Stop</button>
-      <select id="lang">
-        <option value="en">English labels</option>
-        <option value="ar">Arabic labels</option>
-      </select>
-      <label class="chk"><input type="checkbox" id="mirror"> Mirror</label>
+      <button id="startBtn">تشغيل الكاميرا</button>
+      <button id="switchBtn" class="secondary" hidden>تبديل الكاميرا</button>
+      <button id="stopBtn" class="secondary" hidden>إيقاف</button>
+      <div class="seg" id="seg" role="group" aria-label="لغة الصفحة">
+        <button id="langAr" class="segbtn" type="button" aria-pressed="true">عربي</button>
+        <button id="langEn" class="segbtn" type="button" aria-pressed="false">EN</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="mirror"> <span id="tMirror">عكس الصورة</span></label>
     </div>
-    <div id="status" class="status">Loading the model...</div>
+    <div id="status" class="status">جارٍ تحميل الموديل...</div>
     <div class="stage" id="stage">
       <video id="video" playsinline muted autoplay></video>
       <canvas id="overlay"></canvas>
-      <div class="stage-msg" id="stageMsg">Camera is off</div>
+      <div class="stage-msg" id="stageMsg">الكاميرا متوقفة</div>
     </div>
     <div class="stats">
-      <span>FPS <b id="fps">0</b></span>
-      <span>Inference <b id="ms">-</b></span>
-      <span id="ep">runtime: -</span>
-      <span>Input <b id="size">-</b></span>
-      <span>Objects <b id="objs">0</b></span>
+      <span><span id="tFps">إطار/ث</span> <b id="fps">0</b></span>
+      <span><span id="tMs">زمن التحليل</span> <b id="ms">-</b></span>
+      <span id="ep">المحرك: -</span>
+      <span><span id="tSize">حجم الإدخال</span> <b id="size">-</b></span>
+      <span><span id="tObjs">الأجسام</span> <b id="objs">0</b></span>
     </div>
     <div class="tags" id="tags"></div>
   </div>
 
   <div class="card" id="fallback">
-    <h2>No camera? Use a photo instead</h2>
+    <h2 id="tNoCam">مفيش كاميرا؟ جرّب صورة</h2>
     <div class="row">
-      <input type="file" id="file" accept="image/*">
-      <button id="run">Detect objects</button>
-      <button id="sampleBtn" class="secondary">Try the sample photo</button>
+      <input type="file" id="file" accept="image/*" class="fileinput">
+      <label class="filepick" id="filePick" for="file">اختر صورة</label>
+      <button id="run">اكتشاف الأجسام</button>
+      <button id="sampleBtn" class="secondary">جرّب الصورة النموذجية</button>
     </div>
     <div id="uStatus" class="status"></div>
     <div class="out" id="out">
-      <img id="annotated" alt="Annotated detection result">
+      <img id="annotated" alt="نتيجة الكشف بعد رسم الإطارات">
       <div class="tags" id="uTags"></div>
     </div>
   </div>
 
-  <footer>
-    Model: YOLOv8n (COCO, 80 classes), confidence 0.35, IoU 0.45, run locally with onnxruntime-web.
-    640&times;640 input on WebGPU, 416&times;416 on the CPU runtime, which is what keeps the frame rate up on a
-    laptop without a GPU. The first visit downloads the model (about 13&nbsp;MB) plus the runtime, then the
-    browser keeps them cached. The photo card above still uses the server model.<br>
-    <a href="/">Upload page</a> &middot; <a href="/docs">API docs</a> &middot;
-    <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">source on GitHub</a> &middot;
-    <a href="https://my-portfolio-gamma-five-35.vercel.app/">portfolio</a>
+  <footer id="tFoot">
+    الموديل: YOLOv8n (COCO، 80 فئة)، حد الثقة 0.35، عتبة التداخل IoU 0.45، ويعمل محليًا عبر onnxruntime-web.
+    الإدخال <span dir="ltr">640&times;640</span> على WebGPU و<span dir="ltr">416&times;416</span> على محرك المعالج، وهو ما يحافظ على معدل الإطارات على لابتوب
+    من غير كارت رسومات. أول زيارة بتنزّل الموديل (حوالي 13&nbsp;ميجابايت) مع المحرك، وبعدها المتصفح بيحتفظ
+    بيهم في الكاش. كارت الصور بالأعلى ما زال بيستخدم موديل السيرفر.<br>
+    <a href="/">صفحة الرفع</a> &middot; <a href="/docs">توثيق الـ API</a> &middot;
+    <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">الكود على GitHub</a> &middot;
+    <a href="https://my-portfolio-gamma-five-35.vercel.app/">البورتفوليو</a>
   </footer>
 </div>
 <script>
@@ -124,32 +142,185 @@ const CONF = 0.35, IOU = 0.45;
 const INPUT_GPU = 640, INPUT_WASM = 416;
 let inputSize = INPUT_WASM;
 
+/* ---------- interface text ---------- */
+
+const I18N = {
+  ar: {
+    dir: 'rtl', lang: 'ar',
+    docTitle: 'كشف الأجسام بالكاميرا - YOLOv8',
+    title: 'كشف الأجسام من الكاميرا',
+    lead: 'موديل YOLOv8n يشتغل داخل المتصفح على جهازك. وجّه الكاميرا نحو أي شيء، وستتحرك الإطارات معه لحظة بلحظة. الصور لا تُرفع إلى السيرفر إطلاقًا، فالكشف يتم على جهازك مباشرة.',
+    start: 'تشغيل الكاميرا',
+    stop: 'إيقاف',
+    switchCam: 'تبديل الكاميرا',
+    mirror: 'عكس الصورة',
+    fps: 'إطار/ث',
+    ms: 'زمن التحليل',
+    size: 'حجم الإدخال',
+    objs: 'الأجسام',
+    runtime: 'المحرك',
+    noCam: 'مفيش كاميرا؟ جرّب صورة',
+    pickFile: 'اختر صورة',
+    run: 'اكتشاف الأجسام',
+    sample: 'جرّب الصورة النموذجية',
+    alt: 'نتيجة الكشف بعد رسم الإطارات',
+    foot: 'الموديل: YOLOv8n (COCO، 80 فئة)، حد الثقة 0.35، عتبة التداخل IoU 0.45، ويعمل محليًا عبر onnxruntime-web. الإدخال <span dir="ltr">640&times;640</span> على WebGPU و<span dir="ltr">416&times;416</span> على محرك المعالج، وهو ما يحافظ على معدل الإطارات على لابتوب من غير كارت رسومات. أول زيارة بتنزّل الموديل (حوالي 13&nbsp;ميجابايت) مع المحرك، وبعدها المتصفح بيحتفظ بيهم في الكاش. كارت الصور بالأعلى ما زال بيستخدم موديل السيرفر.<br><a href="/">صفحة الرفع</a> &middot; <a href="/docs">توثيق الـ API</a> &middot; <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">الكود على GitHub</a> &middot; <a href="https://my-portfolio-gamma-five-35.vercel.app/">البورتفوليو</a>',
+    loading: 'جارٍ تحميل الموديل...',
+    stageOff: 'الكاميرا متوقفة',
+    startingGpu: 'جارٍ تشغيل محرك WebGPU...',
+    starting: 'جارٍ تشغيل المحرك...',
+    downloading: 'جارٍ تنزيل الموديل...',
+    downloadingOf: (mb, total) => 'جارٍ تنزيل الموديل: ' + mb + ' من ' + total + ' ميجابايت',
+    downloadingMb: (mb) => 'جارٍ تنزيل الموديل: ' + mb + ' ميجابايت',
+    startingModel: 'جارٍ تشغيل الموديل...',
+    ready: 'الموديل جاهز. اضغط "تشغيل الكاميرا" واسمح بالكاميرا لما المتصفح يطلبها.',
+    asking: 'جارٍ طلب إذن الكاميرا...',
+    running: 'الكاميرا تعمل الآن. الإطارات تتحدّث مع حركة الأشياء.',
+    stopped: 'تم إيقاف الكاميرا.',
+    camRefused: 'تم رفض إذن الكاميرا. اسمح بالكاميرا لهذا الموقع من إعدادات المتصفح، ثم اضغط "تشغيل الكاميرا" مرة أخرى.',
+    camNotFound: 'لا توجد كاميرا على هذا الجهاز.',
+    camBusy: 'الكاميرا مشغولة في تطبيق أو تاب آخر. أغلقها وحاول مرة أخرى.',
+    camOther: (name) => 'تعذّر تشغيل الكاميرا (' + name + ').',
+    camNoApi: 'المتصفح لا يسمح لهذه الصفحة باستخدام الكاميرا.',
+    problemSuffix: 'يمكنك استخدام صورة من الكارت بالأسفل.',
+    stageProblem: 'الكاميرا غير متاحة',
+    stageUnavailable: 'الكشف المباشر غير متاح',
+    stillLoading: 'الموديل لا يزال يُحمَّل، لحظة واحدة...',
+    detectStopped: (m) => 'توقّف الكشف: ' + m,
+    modelFail: (m) => 'لم يتم تحميل الموديل داخل المتصفح (' + m + '). كشف الصور بالأسفل ما زال يعمل.',
+    pickImage: 'اختر صورة أولًا، أو جرّب الصورة النموذجية.',
+    uploadRunning: 'جارٍ تشغيل الموديل...',
+    uploadLoading: 'جارٍ تحميل الصورة النموذجية...',
+    uploadDone: (n) => 'عدد الأسماء المكتشفة: ' + n,
+    uploadError: (m) => 'خطأ: ' + m
+  },
+  en: {
+    dir: 'ltr', lang: 'en',
+    docTitle: 'Live Camera Detection - YOLOv8',
+    title: 'Live camera detection',
+    lead: 'YOLOv8n runs inside this browser tab. Point the camera at something and the boxes follow it as it moves. The frames are never uploaded, so this works without waiting for the server.',
+    start: 'Start camera',
+    stop: 'Stop',
+    switchCam: 'Switch camera',
+    mirror: 'Mirror',
+    fps: 'FPS',
+    ms: 'Inference',
+    size: 'Input',
+    objs: 'Objects',
+    runtime: 'runtime',
+    noCam: 'No camera? Use a photo instead',
+    pickFile: 'Choose a photo',
+    run: 'Detect objects',
+    sample: 'Try the sample photo',
+    alt: 'Annotated detection result',
+    foot: 'Model: YOLOv8n (COCO, 80 classes), confidence 0.35, IoU 0.45, run locally with onnxruntime-web. 640&times;640 input on WebGPU, 416&times;416 on the CPU runtime, which is what keeps the frame rate up on a laptop without a GPU. The first visit downloads the model (about 13&nbsp;MB) plus the runtime, then the browser keeps them cached. The photo card above still uses the server model.<br><a href="/">Upload page</a> &middot; <a href="/docs">API docs</a> &middot; <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">source on GitHub</a> &middot; <a href="https://my-portfolio-gamma-five-35.vercel.app/">portfolio</a>',
+    loading: 'Loading the model...',
+    stageOff: 'Camera is off',
+    startingGpu: 'Starting the WebGPU runtime...',
+    starting: 'Starting the runtime...',
+    downloading: 'Downloading the model...',
+    downloadingOf: (mb, total) => 'Downloading the model: ' + mb + ' of ' + total + ' MB',
+    downloadingMb: (mb) => 'Downloading the model: ' + mb + ' MB',
+    startingModel: 'Starting the model...',
+    ready: 'Model ready. Press "Start camera" and allow the camera when the browser asks.',
+    asking: 'Asking for the camera...',
+    running: 'Camera running. Boxes update as things move.',
+    stopped: 'Camera stopped.',
+    camRefused: 'Camera permission was refused. Allow the camera for this site in the browser settings, then press "Start camera" again.',
+    camNotFound: 'No camera was found on this device.',
+    camBusy: 'The camera is busy in another app or tab. Close it and try again.',
+    camOther: (name) => 'The camera could not start (' + name + ').',
+    camNoApi: 'This browser does not give pages a camera.',
+    problemSuffix: 'You can still use a photo below.',
+    stageProblem: 'Camera unavailable',
+    stageUnavailable: 'Live detection unavailable',
+    stillLoading: 'The model is still loading, one moment...',
+    detectStopped: (m) => 'Detection stopped: ' + m,
+    modelFail: (m) => 'The in-browser model did not load (' + m + '). The photo detection below still works.',
+    pickImage: 'Pick an image first, or try the sample photo.',
+    uploadRunning: 'Running the model...',
+    uploadLoading: 'Loading the sample photo...',
+    uploadDone: (n) => 'Detected ' + n + ' label(s).',
+    uploadError: (m) => 'Error: ' + m
+  }
+};
+
+const LANG_KEY = 'yolo-lang';
+let lang = localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar';
+function t(key) { return I18N[lang][key]; }
+
 const $ = (id) => document.getElementById(id);
 const video = $('video'), overlay = $('overlay'), statusEl = $('status'), stageMsg = $('stageMsg');
 const fpsEl = $('fps'), msEl = $('ms'), epEl = $('ep'), objsEl = $('objs'), tagsEl = $('tags');
-const sizeEl = $('size');
-const langEl = $('lang'), mirrorEl = $('mirror');
+const sizeEl = $('size'), mirrorEl = $('mirror');
 
 let session = null, epName = '-', ortReady = false;
 let stream = null, running = false, facing = 'environment', mirrored = false;
 let inflight = false, rafId = 0, lastLabelsKey = '';
 const frameStamps = [];
+let chosenName = '';
 
-langEl.value = localStorage.getItem('yolo-lang') || 'en';
-langEl.addEventListener('change', () => {
-  localStorage.setItem('yolo-lang', langEl.value);
-  lastLabelsKey = '';
-});
-mirrorEl.addEventListener('change', () => { mirrored = mirrorEl.checked; });
+/* ---------- language ---------- */
 
-function label(en) {
-  if (langEl.value === 'ar') return ARABIC[en] || en;
-  return en;
+function msg(key, args) {
+  const v = I18N[lang][key];
+  return typeof v === 'function' ? v.apply(null, args || []) : v;
 }
 
-function setStatus(text, warn) {
-  statusEl.textContent = text;
-  statusEl.className = warn ? 'status warn' : 'status';
+const TEXT_MAP = [
+  ['title', 'tTitle'], ['lead', 'tLead'], ['start', 'startBtn'], ['stop', 'stopBtn'],
+  ['switchCam', 'switchBtn'], ['mirror', 'tMirror'], ['fps', 'tFps'], ['ms', 'tMs'],
+  ['size', 'tSize'], ['objs', 'tObjs'], ['noCam', 'tNoCam'], ['run', 'run'],
+  ['sample', 'sampleBtn']
+];
+
+function applyLang() {
+  const pack = I18N[lang];
+  document.documentElement.lang = pack.lang;
+  document.documentElement.dir = pack.dir;
+  document.title = pack.docTitle;
+  for (const [key, id] of TEXT_MAP) $(id).textContent = pack[key];
+  $('tFoot').innerHTML = pack.foot;
+  $('annotated').alt = pack.alt;
+  $('filePick').textContent = chosenName || pack.pickFile;
+  $('langAr').setAttribute('aria-pressed', String(lang === 'ar'));
+  $('langEn').setAttribute('aria-pressed', String(lang === 'en'));
+  renderStatus();
+  stageMsg.textContent = msg(stageKey);
+  epEl.textContent = msg('runtime') + ': ' + epName;
+  if (uploadKey) uStatus.textContent = msg(uploadKey, uploadArgs);
+  lastLabelsKey = '';
+  if (running) renderTagsOnly();
+}
+
+function setLang(next) {
+  if (next === lang) return;
+  lang = next;
+  localStorage.setItem(LANG_KEY, next);
+  applyLang();
+}
+
+$('langAr').addEventListener('click', () => setLang('ar'));
+$('langEn').addEventListener('click', () => setLang('en'));
+mirrorEl.addEventListener('change', () => { mirrored = mirrorEl.checked; });
+
+let lastStatus = { key: 'loading', args: [], warn: false, suffix: false };
+function setStatus(key, args, warn) {
+  lastStatus = { key, args: args || [], warn: !!warn, suffix: false };
+  renderStatus();
+}
+function renderStatus() {
+  statusEl.textContent = msg(lastStatus.key, lastStatus.args)
+    + (lastStatus.suffix ? ' ' + msg('problemSuffix') : '');
+  statusEl.className = lastStatus.warn ? 'status warn' : 'status';
+}
+
+let stageKey = 'stageOff';
+function setStage(key) { stageKey = key; stageMsg.textContent = msg(key); }
+
+function label(en) {
+  if (lang === 'ar') return ARABIC[en] || en;
+  return en;
 }
 
 /* ---------- runtime + model ---------- */
@@ -196,7 +367,7 @@ async function initModel() {
   const adapter = force === 'wasm' ? null : await gpuAdapter();
   const wantWebGPU = !!adapter;
   const build = wantWebGPU ? 'ort.webgpu.min.js' : 'ort.wasm.min.js';
-  setStatus(wantWebGPU ? 'Starting the WebGPU runtime...' : 'Starting the runtime...');
+  setStatus(wantWebGPU ? 'startingGpu' : 'starting');
   await loadScript(ORT_BASE + build);
   ort.env.wasm.wasmPaths = ORT_BASE;
   // Shared memory needs a cross-origin isolated page; without it the runtime stays on one thread.
@@ -206,14 +377,14 @@ async function initModel() {
   ort.env.logLevel = 'error';
   ortReady = true;
 
-  setStatus('Downloading the model...');
+  setStatus('downloading');
   const buf = await fetchModel('/static/yolov8n.onnx', (got, total) => {
     const mb = (got / 1048576).toFixed(1);
-    setStatus(total ? `Downloading the model: ${mb} of ${(total / 1048576).toFixed(1)} MB`
-                    : `Downloading the model: ${mb} MB`);
+    setStatus(total ? 'downloadingOf' : 'downloadingMb',
+              total ? [mb, (total / 1048576).toFixed(1)] : [mb]);
   });
 
-  setStatus('Starting the model...');
+  setStatus('startingModel');
   const tries = wantWebGPU ? ['webgpu', 'wasm'] : ['wasm'];
   let lastErr = null;
   for (const ep of tries) {
@@ -226,20 +397,20 @@ async function initModel() {
   if (!session) throw lastErr || new Error('model could not start');
   inputSize = epName === 'WebGPU' ? INPUT_GPU : INPUT_WASM;
   srcCanvas.width = srcCanvas.height = inputSize;
-  epEl.textContent = 'runtime: ' + epName;
+  epEl.textContent = msg('runtime') + ': ' + epName;
   sizeEl.textContent = inputSize + ' px';
-  setStatus('Model ready. Press "Start camera" and allow the camera when the browser asks.');
+  setStatus('ready');
 }
 
 /* ---------- camera ---------- */
 
 async function startCamera(which) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    cameraProblem('This browser does not give pages a camera. / المتصفح ده مش بيسمح بالكاميرا');
+    cameraProblem('camNoApi');
     return;
   }
   stopCamera();
-  setStatus('Asking for the camera...');
+  setStatus('asking');
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: which }, width: { ideal: 1280 }, height: { ideal: 720 } },
@@ -248,13 +419,13 @@ async function startCamera(which) {
   } catch (err) {
     const name = err && err.name;
     if (name === 'NotAllowedError' || name === 'SecurityError') {
-      cameraProblem('Camera permission was refused. Allow the camera for this site in the browser settings, then press "Start camera" again. / تم رفض إذن الكاميرا');
+      cameraProblem('camRefused');
     } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-      cameraProblem('No camera was found on this device. / مفيش كاميرا على الجهاز ده');
+      cameraProblem('camNotFound');
     } else if (name === 'NotReadableError') {
-      cameraProblem('The camera is busy in another app or tab. Close it and try again. / الكاميرا مشغولة في تطبيق تاني');
+      cameraProblem('camBusy');
     } else {
-      cameraProblem('The camera could not start (' + (name || 'unknown error') + '). / الكاميرا مشتغلتش');
+      cameraProblem('camOther', [name || 'unknown error']);
     }
     return;
   }
@@ -269,7 +440,7 @@ async function startCamera(which) {
   $('switchBtn').hidden = !(await hasTwoCameras());
   mirrorEl.checked = which === 'user';
   mirrored = mirrorEl.checked;
-  setStatus('Camera running. Boxes update as things move.');
+  setStatus('running');
   if (!rafId) rafId = requestAnimationFrame(tick);
 }
 
@@ -288,7 +459,7 @@ function stopCamera() {
   $('startBtn').hidden = false;
   $('stopBtn').hidden = true;
   $('switchBtn').hidden = true;
-  stageMsg.textContent = 'Camera is off';
+  setStage('stageOff');
   stageMsg.style.display = 'flex';
   fpsEl.textContent = '0';
   objsEl.textContent = '0';
@@ -296,9 +467,10 @@ function stopCamera() {
   frameStamps.length = 0;
 }
 
-function cameraProblem(message) {
-  setStatus(message + ' You can still use a photo below.', true);
-  stageMsg.textContent = 'Camera unavailable';
+function cameraProblem(key, args) {
+  lastStatus = { key: key, args: args || [], warn: true, suffix: true };
+  renderStatus();
+  setStage('stageProblem');
   stageMsg.style.display = 'flex';
   $('startBtn').hidden = false;
   $('fallback').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -404,7 +576,9 @@ function drawBoxes(dets, vw, vh) {
 
   ctx.lineWidth = 3;
   ctx.strokeStyle = '#38e08a';
-  ctx.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+  ctx.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Noto Sans Arabic", Tahoma, sans-serif';
+  ctx.direction = lang === 'ar' ? 'rtl' : 'ltr';
+  ctx.textAlign = lang === 'ar' ? 'right' : 'left';
 
   for (const d of dets) {
     const xa = toX(d.xyxy[0]), xb = toX(d.xyxy[2]);
@@ -425,12 +599,20 @@ function drawBoxes(dets, vw, vh) {
     ctx.fillStyle = 'rgba(56,224,138,0.92)';
     ctx.fillRect(tl, ty, tw, 22);
     ctx.fillStyle = '#06230f';
-    ctx.fillText(text, tl + 6, ty + 16);
+    ctx.fillText(text, lang === 'ar' ? tl + tw - 6 : tl + 6, ty + 16);
   }
 }
 
+function renderTagsOnly() {
+  lastLabelsKey = '';
+  if (lastDets) refreshTags(lastDets);
+}
+
+let lastDets = null;
+
 function refreshTags(dets) {
-  const key = dets.map((d) => d.cls + ':' + Math.round(d.score * 100)).join('|') + '|' + langEl.value;
+  lastDets = dets;
+  const key = dets.map((d) => d.cls + ':' + Math.round(d.score * 100)).join('|') + '|' + lang;
   if (key === lastLabelsKey) return;
   lastLabelsKey = key;
   tagsEl.innerHTML = '';
@@ -474,7 +656,7 @@ async function tick() {
     inflight = true;
     try { await detectFrame(); } catch (err) {
       console.error(err);
-      setStatus('Detection stopped: ' + err.message, true);
+      setStatus('detectStopped', [err.message], true);
       running = false;
     }
     inflight = false;
@@ -485,7 +667,7 @@ async function tick() {
 /* ---------- controls ---------- */
 
 $('startBtn').addEventListener('click', async () => {
-  if (!session) { setStatus('The model is still loading, one moment...'); return; }
+  if (!session) { setStatus('stillLoading'); return; }
   $('startBtn').disabled = true;
   await startCamera(facing);
   $('startBtn').disabled = false;
@@ -493,7 +675,7 @@ $('startBtn').addEventListener('click', async () => {
 
 $('stopBtn').addEventListener('click', () => {
   stopCamera();
-  setStatus('Camera stopped.');
+  setStatus('stopped');
 });
 
 $('switchBtn').addEventListener('click', async () => {
@@ -506,6 +688,13 @@ window.addEventListener('resize', () => { if (!running) clearOverlay(); });
 /* ---------- photo fallback (server model) ---------- */
 
 const uStatus = $('uStatus'), outEl = $('out'), imgEl = $('annotated'), uTagsEl = $('uTags');
+let uploadKey = null, uploadArgs = [];
+
+function setUpload(key, args) {
+  uploadKey = key;
+  uploadArgs = args || [];
+  uStatus.textContent = msg(key, uploadArgs);
+}
 
 function showUpload(labels, b64) {
   imgEl.src = 'data:image/jpeg;base64,' + b64;
@@ -519,52 +708,59 @@ function showUpload(labels, b64) {
   outEl.style.display = 'block';
 }
 
-async function detectUpload(payload, labelText) {
-  uStatus.textContent = labelText;
+async function detectUpload(payload) {
+  setUpload('uploadRunning');
   $('run').disabled = true;
   $('sampleBtn').disabled = true;
   try {
     const res = await fetch('/predict', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'accept-language': langEl.value },
+      headers: { 'Content-Type': 'application/json', 'accept-language': lang === 'ar' ? 'ar' : 'en' },
       body: JSON.stringify({ image_data: payload })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || data.detail || 'Request failed');
     showUpload(data.class_names, data.image_data);
-    uStatus.textContent = 'Detected ' + data.class_names.length + ' label(s).';
+    setUpload('uploadDone', [data.class_names.length]);
   } catch (err) {
-    uStatus.textContent = 'Error: ' + err.message;
+    setUpload('uploadError', [err.message]);
   } finally {
     $('run').disabled = false;
     $('sampleBtn').disabled = false;
   }
 }
 
+$('file').addEventListener('change', () => {
+  const f = $('file').files[0];
+  chosenName = f ? f.name : '';
+  $('filePick').textContent = chosenName || msg('pickFile');
+});
+
 $('run').addEventListener('click', () => {
   const f = $('file').files[0];
-  if (!f) { uStatus.textContent = 'Pick an image first, or try the sample photo.'; return; }
+  if (!f) { setUpload('pickImage'); return; }
   const reader = new FileReader();
-  reader.onload = () => detectUpload(String(reader.result).split(',')[1], 'Running the model...');
+  reader.onload = () => detectUpload(String(reader.result).split(',')[1]);
   reader.readAsDataURL(f);
 });
 
 $('sampleBtn').addEventListener('click', async () => {
-  uStatus.textContent = 'Loading the sample photo...';
+  setUpload('uploadLoading');
   const res = await fetch('/sample.jpg');
   const blob = await res.blob();
   const reader = new FileReader();
-  reader.onload = () => detectUpload(String(reader.result).split(',')[1], 'Running the model...');
+  reader.onload = () => detectUpload(String(reader.result).split(',')[1]);
   reader.readAsDataURL(blob);
 });
 
 /* ---------- boot ---------- */
 
+applyLang();
+
 initModel().catch((err) => {
   console.error(err);
-  setStatus('The in-browser model did not load (' + err.message + '). The photo detection below still works.',
-            true);
-  stageMsg.textContent = 'Live detection unavailable';
+  setStatus('modelFail', [err.message], true);
+  setStage('stageUnavailable');
 });
 </script>
 </body>
