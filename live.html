@@ -12,52 +12,43 @@
 <div class="page">
 
   <div class="topbar">
-    <span class="mark"><b>YOLOv8</b> · <span id="tMark">عرض حي</span></span>
+    <span class="mark">YOLOv8 <span id="tMark">· عرض حي</span></span>
     <div class="seg" role="group" aria-label="Language">
       <button id="langAr" type="button" aria-pressed="true">عربي</button>
       <button id="langEn" type="button" aria-pressed="false">EN</button>
     </div>
   </div>
 
-  <div class="split">
-  <header class="hero">
-    <h1 id="tTitle">كشف الأجسام في المتصفح</h1>
-    <p id="tLead">ارفع صورة أو شغّل الكاميرا، وشوف المربعات على الصورة في لحظة.</p>
-  </header>
-
-  <div class="shot" id="shot">
-  <div class="stage" id="stage">
-    <img id="photo" class="media" alt="" hidden>
-    <video id="video" playsinline muted autoplay hidden></video>
-    <canvas id="overlay" class="overlay" hidden></canvas>
-    <div class="idle" id="idle">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-        <rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="12" cy="12" r="3.2"/>
-      </svg>
-      <span id="idleText">بيتم تجهيز الموديل…</span>
-    </div>
-  </div>
-
-  <ul class="pills" id="pills"></ul>
-  <p class="numbers" id="numbers"></p>
-  </div>
-  <p class="status" id="status"></p>
+  <h1 id="tTitle">كشف الأجسام في المتصفح</h1>
+  <p class="lead" id="tLead">ارفع صورة أو شغّل الكاميرا، وشوف المربعات على الصورة في لحظة.</p>
 
   <div class="actions">
-    <button class="btn primary" id="camBtn" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-        <rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/>
-      </svg>
-      <span id="camLabel">شغّل الكاميرا</span>
-    </button>
-    <button class="btn secondary" id="upBtn" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+    <button class="btn primary" id="upBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
         <path d="M12 16V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/>
       </svg>
       <span id="upLabel">ارفع صورة</span>
     </button>
+    <button class="btn ghost" id="camBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+        <rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/>
+      </svg>
+      <span id="camLabel">شغّل الكاميرا</span>
+    </button>
     <input type="file" id="file" accept="image/*" class="fileinput">
   </div>
+
+  <p class="status" id="status"></p>
+
+  <div class="result" id="shot">
+    <div class="stage" id="stage">
+      <img id="photo" class="media" alt="" hidden>
+      <video id="video" playsinline muted autoplay hidden></video>
+      <canvas id="overlay" class="overlay" hidden></canvas>
+      <div class="idle" id="idle"><span id="idleText">بيتم تجهيز الموديل…</span></div>
+    </div>
+    <ul class="pills" id="pills"></ul>
+    <p class="numbers" id="numbers"></p>
   </div>
 
   <footer>
@@ -88,7 +79,7 @@ const I18N = {
     dir: 'rtl', lang: 'ar', docTitle: 'كشف الأجسام - YOLOv8',
     mark: 'عرض حي',
     title: 'كشف الأجسام في المتصفح',
-    lead: 'ارفع صورة أو شغّل الكاميرا، وشوف المربعات على الصورة في لحظة.',
+    lead: 'ارفع صورة أو شغّل الكاميرا، وشوف المربعات في لحظة.',
     camStart: 'شغّل الكاميرا', camStop: 'أوقف الكاميرا', up: 'ارفع صورة',
     loading: 'بيتم تجهيز الموديل…', working: 'بيتم الكشف…',
     modelFail: 'الموديل مش اتحمّل',
@@ -107,7 +98,7 @@ const I18N = {
     dir: 'ltr', lang: 'en', docTitle: 'Object detection - YOLOv8',
     mark: 'live demo',
     title: 'Object detection in your browser',
-    lead: 'Upload a photo or turn on the camera and watch the boxes appear instantly.',
+    lead: 'Upload a photo or turn on the camera and watch the boxes appear.',
     camStart: 'Turn on camera', camStop: 'Turn off camera', up: 'Upload a photo',
     loading: 'Getting the model ready…', working: 'Detecting…',
     modelFail: 'The model did not load',
@@ -357,7 +348,7 @@ function drawBoxes(dets, vw, vh) {
   const offX = (cssW - dw) / 2, offY = (cssH - dh) / 2;
   const chips = [];
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = '#e04a2b';
+  ctx.strokeStyle = '#0f7a4d';
   ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", Tahoma, sans-serif';
   ctx.direction = lang === 'ar' ? 'rtl' : 'ltr';
   ctx.textAlign = lang === 'ar' ? 'right' : 'left';
@@ -379,7 +370,7 @@ function drawBoxes(dets, vw, vh) {
       }
     }
     chips.push({ l: tl, t: ty, w: tw });
-    ctx.fillStyle = 'rgba(224,74,43,0.94)';
+    ctx.fillStyle = 'rgba(15,122,77,0.94)';
     ctx.fillRect(tl, ty, tw, 22);
     ctx.fillStyle = '#fff';
     ctx.fillText(text, lang === 'ar' ? tl + tw - 6 : tl + 6, ty + 15.5);
@@ -412,12 +403,12 @@ window.addEventListener('resize', () => { if (!running) { const ctx = overlay.ge
 
 /* ---------- boot ---------- */
 
-if (PRIMARY === 'photo') {
-  upBtn.classList.remove('secondary');
-  upBtn.classList.add('primary');
-  camBtn.classList.remove('primary');
-  camBtn.classList.add('secondary');
-  upBtn.parentNode.insertBefore(upBtn, camBtn);   // the leading action comes first
+if (PRIMARY === 'camera') {
+  camBtn.classList.remove('ghost');
+  camBtn.classList.add('primary');
+  upBtn.classList.remove('primary');
+  upBtn.classList.add('ghost');
+  camBtn.parentNode.insertBefore(camBtn, upBtn);   // the leading action comes first
 }
 
 applyLang();

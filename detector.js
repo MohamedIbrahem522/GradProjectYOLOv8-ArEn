@@ -179,7 +179,7 @@
     var pad = Math.round(fs * 0.45);
     var chipH = Math.round(fs * 1.55);
     ctx.lineWidth = lw;
-    ctx.strokeStyle = '#e04a2b';
+    ctx.strokeStyle = '#0f7a4d';
     ctx.font = '600 ' + fs + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Noto Sans Arabic", Tahoma, sans-serif';
     ctx.direction = lang === 'ar' ? 'rtl' : 'ltr';
     ctx.textAlign = lang === 'ar' ? 'right' : 'left';
@@ -209,7 +209,7 @@
       }
       if (ty + chipH > h) ty = Math.max(0, h - chipH);
       chips.push({ x: tx, y: ty, w: tw });
-      ctx.fillStyle = 'rgba(224,74,43,0.94)';
+      ctx.fillStyle = 'rgba(15,122,77,0.94)';
       ctx.fillRect(tx, ty, tw, chipH);
       ctx.fillStyle = '#fff';
       ctx.fillText(text, lang === 'ar' ? tx + tw - pad : tx + pad, ty + Math.round(chipH * 0.72));
