@@ -161,6 +161,8 @@ const I18N = {
     runtime: 'المحرك',
     noCam: 'مفيش كاميرا؟ جرّب صورة',
     pickFile: 'اختر صورة',
+    msUnit: 'مللي ثانية',
+    pxUnit: 'بكسل',
     run: 'اكتشاف الأجسام',
     sample: 'جرّب الصورة النموذجية',
     alt: 'نتيجة الكشف بعد رسم الإطارات',
@@ -210,6 +212,8 @@ const I18N = {
     runtime: 'runtime',
     noCam: 'No camera? Use a photo instead',
     pickFile: 'Choose a photo',
+    msUnit: 'ms',
+    pxUnit: 'px',
     run: 'Detect objects',
     sample: 'Try the sample photo',
     alt: 'Annotated detection result',
@@ -259,6 +263,7 @@ let stream = null, running = false, facing = 'environment', mirrored = false;
 let inflight = false, rafId = 0, lastLabelsKey = '';
 const frameStamps = [];
 let chosenName = '';
+let lastMs = null;
 
 /* ---------- language ---------- */
 
@@ -288,6 +293,8 @@ function applyLang() {
   renderStatus();
   stageMsg.textContent = msg(stageKey);
   epEl.textContent = msg('runtime') + ': ' + epName;
+  if (session) sizeEl.textContent = inputSize + ' ' + pack.pxUnit;
+  if (lastMs !== null) msEl.textContent = lastMs + ' ' + pack.msUnit;
   if (uploadKey) uStatus.textContent = msg(uploadKey, uploadArgs);
   lastLabelsKey = '';
   if (running) renderTagsOnly();
@@ -398,7 +405,7 @@ async function initModel() {
   inputSize = epName === 'WebGPU' ? INPUT_GPU : INPUT_WASM;
   srcCanvas.width = srcCanvas.height = inputSize;
   epEl.textContent = msg('runtime') + ': ' + epName;
-  sizeEl.textContent = inputSize + ' px';
+  sizeEl.textContent = inputSize + ' ' + msg('pxUnit');
   setStatus('ready');
 }
 
@@ -642,7 +649,8 @@ async function detectFrame() {
   drawBoxes(dets, pre.vw, pre.vh);
   refreshTags(dets);
 
-  msEl.textContent = Math.round(ms) + ' ms';
+  lastMs = Math.round(ms);
+  msEl.textContent = lastMs + ' ' + msg('msUnit');
   const now = performance.now();
   frameStamps.push(now);
   while (frameStamps.length && now - frameStamps[0] > 1000) frameStamps.shift();
