@@ -2,7 +2,9 @@
 
 Real-time object detection with YOLOv8, FastAPI and OpenCV, from my CS graduation project at HTI.
 
-**Live demo:** _URL goes here_
+**Live demo:** https://gradprojectyolov8-aren.onrender.com
+
+Free Render hosting, so the service sleeps when idle: the first load can take about a minute while it wakes up.
 
 Open the demo, upload a photo (or press "Try the sample photo") and the model draws a box around every
 object it finds and lists the class names. The language selector switches the labels between English
@@ -18,7 +20,7 @@ and Arabic.
 - `GET /docs` - the generated Swagger UI
 
 ```bash
-curl -X POST https://<demo-url>/predict \
+curl -X POST https://gradprojectyolov8-aren.onrender.com/predict \
   -H "Content-Type: application/json" \
   -H "accept-language: en" \
   -d "{\"image_data\":\"$(base64 -w0 bus.jpg)\"}"
