@@ -410,6 +410,7 @@ if (PRIMARY === 'photo') {
   upBtn.classList.add('primary');
   camBtn.classList.remove('primary');
   camBtn.classList.add('secondary');
+  upBtn.parentNode.insertBefore(upBtn, camBtn);   // the leading action comes first
 }
 
 applyLang();
