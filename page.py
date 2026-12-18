@@ -55,7 +55,8 @@ HTML_PAGE = """<!doctype html>
 
   <footer>
     Model: YOLOv8n pretrained on COCO (80 classes), confidence 0.5, image size 640.
-    Runs on a free CPU Space, so the first request after a nap can take a minute.<br>
+    Runs on Render's free instance, which sleeps after 15 minutes idle, so the first request
+    after a nap can take about a minute.<br>
     API: <code>POST /predict</code> with <code>{"image_data": "&lt;base64&gt;"}</code>, optional
     <code>accept-language: ar</code> header &middot; <a href="/docs">/docs</a> &middot;
     <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">source on GitHub</a> &middot;
