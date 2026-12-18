@@ -55,7 +55,7 @@
   </div>
 
   <footer>
-    <p id="tFoot1">الموديل YOLOv8n مدرَّب على COCO، 80 فئة، وحد ثقة 0.35.</p>
+    <p id="tFoot1">الموديل YOLOv8n مدرَّب على COCO، 80 فئة، وحد ثقة 0.45.</p>
     <p id="tFoot2">الكشف بيتم داخل المتصفح، فالصورة مش بتترفع لأي سيرفر.</p>
     <div class="links">
       <a id="docsLink" href="__API_BASE__/docs">API</a>
@@ -95,7 +95,7 @@ const I18N = {
     camNotFound: 'مفيش كاميرا على الجهاز ده.',
     camBusy: 'الكاميرا مشغولة في تطبيق تاني.',
     camOther: 'تعذّر تشغيل الكاميرا.', camNoApi: 'المتصفح مش بيسمح بالكاميرا هنا.',
-    foot1: 'الموديل YOLOv8n مدرَّب على COCO، 80 فئة، وحد ثقة 0.35.',
+    foot1: 'الموديل YOLOv8n مدرَّب على COCO، 80 فئة، وحد ثقة 0.45.',
     foot2: 'الكشف بيتم داخل المتصفح، فالصورة مش بتترفع لأي سيرفر.'
   },
   en: {
@@ -114,7 +114,7 @@ const I18N = {
     camNotFound: 'No camera on this device.',
     camBusy: 'The camera is busy in another app.',
     camOther: 'The camera could not start.', camNoApi: 'This browser does not allow the camera here.',
-    foot1: 'YOLOv8n trained on COCO, 80 classes, confidence 0.35.',
+    foot1: 'YOLOv8n trained on COCO, 80 classes, confidence 0.45.',
     foot2: 'Detection runs in your browser, so the photo is never uploaded.'
   }
 };
@@ -128,6 +128,7 @@ let mode = 'photo', stream = null, running = false, facing = 'environment';
 let inflight = false, rafId = 0, lastSource = null, lastPhotoUrl = null, runSeq = 0;
 let modelError = null, modelPromise = null;
 const frameStamps = [];
+let pillsKey = '';
 
 /* ---------- rendering ---------- */
 
@@ -136,7 +137,7 @@ function setStatus(text, warn) {
   statusEl.className = warn ? 'status warn' : 'status';
 }
 
-function setPills(items) {
+function setPills(items, max) {
   pillsEl.innerHTML = '';
   const best = new Map();
   for (const item of items) {
@@ -146,7 +147,7 @@ function setPills(items) {
   }
   let shown = 0;
   for (const [name, score] of best) {
-    if (shown++ >= 8) break;
+    if (shown++ >= (max || 8)) break;
     const li = document.createElement('li');
     li.className = 'pill';
     const dot = document.createElement('i');
@@ -244,7 +245,10 @@ async function runPhoto(source) {
     if (!PhotoDetect.ready()) await modelPromise;
     if (!PhotoDetect.ready()) throw modelError || new Error('the model is not loaded');
     const r = await PhotoDetect.detect(source, { lang });
-    if (seq !== runSeq) return;
+    if (seq !== runSeq || running) {          // the camera took over while this ran
+      if (running) setStatus('');
+      return;
+    }
     r.canvas.toBlob((blob) => { if (seq === runSeq) showPhotoUrl(URL.createObjectURL(blob)); }, 'image/jpeg', 0.92);
     setPills(r.dets.map((d, i) => ({ label: r.labels[i], score: d.score })));
     setNumbers([Math.round(r.ms) + ' ' + t('ms'), r.engine, r.inputSize + ' ' + t('px'), r.dets.length + ' ' + t('objects')]);
@@ -314,13 +318,39 @@ async function startCamera() {
   overlay.hidden = false;
   camLabel.textContent = t('camStop');
   setStatus('');
+  document.body.classList.add('camera');
+  pillsKey = '__camera__';
+  if (!video.dataset.fitBound) {
+    video.addEventListener('loadedmetadata', fitStage);
+    window.addEventListener('resize', fitStage);
+    video.dataset.fitBound = '1';
+  }
+  fitStage();
   if (!rafId) rafId = requestAnimationFrame(tick);
+}
+
+function fitStage() {
+  if (!running) return;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return;
+  const avail = Math.min(stage.parentElement.clientWidth || vw, document.querySelector('.page').clientWidth);
+  const maxH = Math.round(window.innerHeight * 0.72);
+  let w = avail, h = w * vh / vw;
+  if (h > maxH) { h = maxH; w = Math.round(h * vw / vh); }
+  stage.style.width = Math.round(w) + 'px';
+  stage.style.height = Math.round(h) + 'px';
+  stage.style.aspectRatio = 'auto';
+  stage.style.marginInline = 'auto';
 }
 
 function stopCamera(keepIdle) {
   if (stream) { stream.getTracks().forEach((track) => track.stop()); stream = null; }
   running = false;
   video.srcObject = null;
+  document.body.classList.remove('camera');
+  stage.style.width = '';
+  stage.style.height = '';
+  stage.style.aspectRatio = '';
   camLabel.textContent = t('camStart');
   const ctx = overlay.getContext('2d');
   ctx.clearRect(0, 0, overlay.width, overlay.height);
@@ -339,7 +369,9 @@ camBtn.addEventListener('click', () => {
 /* ---------- camera overlay ---------- */
 
 function drawBoxes(dets, vw, vh) {
-  const cssW = video.clientWidth || 1, cssH = video.clientHeight || 1;
+  if (!vw || !vh) return;
+  const cssW = video.clientWidth || stage.clientWidth || 1;
+  const cssH = video.clientHeight || stage.clientHeight || 1;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const wantW = Math.round(cssW * dpr), wantH = Math.round(cssH * dpr);
   if (overlay.width !== wantW || overlay.height !== wantH) { overlay.width = wantW; overlay.height = wantH; }
@@ -388,8 +420,16 @@ async function tick() {
     inflight = true;
     try {
       const r = await PhotoDetect.detectFrame(video);
+      if (r.skipped || !r.width || !r.height) {
+        if (pillsKey !== '') { pillsKey = ''; setPills([], 4); }
+        inflight = false;
+        if (running) rafId = requestAnimationFrame(tick);
+        return;
+      }
       drawBoxes(r.dets, r.width, r.height);
-      setPills(r.dets.map((d) => ({ label: lang === 'ar' ? (ARABIC[COCO_NAMES[d.cls]] || COCO_NAMES[d.cls]) : COCO_NAMES[d.cls], score: d.score })));
+      const items = r.dets.map((d) => ({ label: lang === 'ar' ? (ARABIC[COCO_NAMES[d.cls]] || COCO_NAMES[d.cls]) : COCO_NAMES[d.cls], score: d.score }));
+      const key = items.map((i) => i.label + Math.round((i.score || 0) * 20)).join('|');
+      if (key !== pillsKey) { pillsKey = key; setPills(items, 4); }
       const now = performance.now();
       frameStamps.push(now);
       while (frameStamps.length && now - frameStamps[0] > 1000) frameStamps.shift();

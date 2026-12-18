@@ -10,8 +10,9 @@
 
   var ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
   var MODEL_URL = '/static/yolov8n.onnx';
-  var CONF = 0.35;             // same threshold as the live view
-  var IOU = 0.45;              // same NMS threshold as the live view
+  var CONF = 0.45;             // only boxes the model is actually sure about
+  var IOU = 0.45;              // NMS threshold
+  var MAX_BOXES = 12;          // never draw more than this, however busy the frame
   var INPUT_GPU = 640, INPUT_WASM = 416;
 
   var names = [], arabic = {}, onProgress = null;
@@ -91,6 +92,10 @@
   function preprocess(bitmap) {
     var S = inputSize;
     var size = dims(bitmap);
+    // A video element reports 0 until it has real frames. Feeding that through would
+    // letterbox nothing and hand the model a flat grey square, which it answers with
+    // hundreds of 50% boxes. Skip the frame instead.
+    if (!size.w || !size.h) return null;
     if (!work) work = document.createElement('canvas');
     if (work.width !== S) { work.width = S; work.height = S; }
     var ctx = work.getContext('2d', { willReadFrequently: true });
@@ -108,9 +113,12 @@
       f[plane + i] = px[p + 1] / 255;
       f[2 * plane + i] = px[p + 2] / 255;
     }
+    var mn = 1, mx = 0;
+    for (var k = 0; k < f.length; k += 37) { var v = f[k]; if (v < mn) mn = v; if (v > mx) mx = v; }
     return {
       tensor: new ort.Tensor('float32', f, [1, 3, S, S]),
-      s: s, dx: dx, dy: dy, w: size.w, h: size.h
+      s: s, dx: dx, dy: dy, w: size.w, h: size.h,
+      flat: (mx - mn) < 0.02
     };
   }
 
@@ -155,7 +163,7 @@
         if (kept[k].cls === box.cls && iou(kept[k].xyxy, box.xyxy) > IOU) { drop = true; break; }
       }
       if (!drop) kept.push(box);
-      if (kept.length >= 60) break;
+      if (kept.length >= MAX_BOXES) break;
     }
     return kept;
   }
@@ -260,6 +268,10 @@
       if (!session) await (booting || (booting = boot()));
       if (!session) throw new Error('the model is not loaded');
       var pre = preprocess(source);
+      if (!pre || pre.flat) {
+        return { dets: [], ms: 0, width: pre ? pre.w : 0, height: pre ? pre.h : 0,
+                 skipped: true, engine: engine, inputSize: inputSize };
+      }
       var feeds = {};
       feeds[session.inputNames[0]] = pre.tensor;
       var t0 = performance.now();
@@ -281,6 +293,7 @@
       if (!session) throw new Error('the model is not loaded');
       var bitmap = await toBitmap(source);
       var pre = preprocess(bitmap);
+      if (!pre) throw new Error('the image could not be read');
       var feeds = {};
       feeds[session.inputNames[0]] = pre.tensor;
       var t0 = performance.now();
