@@ -71,13 +71,14 @@ HTML_PAGE = """<!doctype html>
     (<code>POST /predict</code>, confidence 0.5) is only used when the browser model cannot load;
     it runs on Render's free instance, which sleeps after 15 minutes idle.<br>
     API: <code>POST /predict</code> with <code>{"image_data": "&lt;base64&gt;"}</code>, optional
-    <code>accept-language: ar</code> header &middot; <a href="/docs">/docs</a> &middot;
+    <code>accept-language: ar</code> header &middot; <a href="__API_BASE__/docs">/docs</a> &middot;
     <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">source on GitHub</a> &middot;
     <a href="https://my-portfolio-gamma-five-35.vercel.app/">portfolio</a>
   </footer>
 </div>
 <script src="/static/detector.js"></script>
 <script>
+const API_BASE = '__API_BASE__';   // empty when the page is served by the API itself
 const COCO_NAMES = __COCO_NAMES__;
 const ARABIC = __AR_LABELS__;
 const fileEl = document.getElementById('file');
@@ -207,7 +208,7 @@ async function detectOnServer(source, cause) {
     const blob = source instanceof Blob ? source : await (await fetch(source)).blob();
     const payload = await readBase64(blob);
     const started = performance.now();
-    const res = await fetch('/predict', {
+    const res = await fetch(API_BASE + '/predict', {
       method: 'POST',
       headers: {'Content-Type': 'application/json', 'accept-language': langEl.value},
       body: JSON.stringify({image_data: payload})

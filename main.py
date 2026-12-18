@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from fastapi import Body, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from PIL import Image
 from pydantic import BaseModel
@@ -23,6 +24,15 @@ LIVE_PATH = Path(__file__).with_name("live.html")
 DETECTOR_PATH = Path(__file__).with_name("detector.js")
 
 app = FastAPI(title="YOLOv8 Object Detection API", version="1.0.0")
+
+# The two pages are also served from Cloudflare Pages (no cold start). They call
+# /predict cross-origin only on the fallback path, so the API allows those origins.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"https://[a-z0-9-]+\.pages\.dev",
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "accept-language"],
+)
 
 model = YOLO(MODEL_PATH)
 
@@ -121,6 +131,8 @@ def index():
     names = [model.names[i] for i in range(len(model.names))]
     html = HTML_PAGE.replace("__COCO_NAMES__", json.dumps(names, ensure_ascii=False))
     html = html.replace("__AR_LABELS__", json.dumps(ARABIC, ensure_ascii=False))
+    # Served from this app, so the API is same-origin: the static build fills in its own host.
+    html = html.replace("__API_BASE__", "")
     # Same cross-origin isolation as /live, so the browser model can use several WASM threads.
     return HTMLResponse(
         html,
@@ -139,6 +151,7 @@ def live():
     html = LIVE_PATH.read_text(encoding="utf-8")
     html = html.replace("__COCO_NAMES__", json.dumps(names, ensure_ascii=False))
     html = html.replace("__AR_LABELS__", json.dumps(ARABIC, ensure_ascii=False))
+    html = html.replace("__API_BASE__", "")
     # Cross-origin isolation lets onnxruntime-web use several WASM threads, which is the
     # difference between a slideshow and a live view on machines without WebGPU.
     return HTMLResponse(

@@ -106,3 +106,6 @@ venv.bak/
 
 # Mac OS
 .DS_Store
+
+# static build for Cloudflare Pages (python3 build_site.py)
+site/
