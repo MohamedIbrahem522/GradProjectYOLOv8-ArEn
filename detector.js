@@ -13,10 +13,11 @@
   var CONF = 0.45;             // only boxes the model is actually sure about
   var IOU = 0.45;              // NMS threshold
   var MAX_BOXES = 12;          // never draw more than this, however busy the frame
-  var INPUT_GPU = 640, INPUT_WASM = 416;
+  var INPUT_WASM = 416;        // camera frames: keeps the loop responsive on a phone
+  var INPUT_PHOTO = 640;       // stills: one shot, so spend the time on accuracy
 
   var names = [], arabic = {}, onProgress = null;
-  var session = null, engine = null, inputSize = INPUT_WASM;
+  var session = null, engine = null, inputSize = INPUT_WASM, modelBuf = null;
   var ortLoaded = false, booting = null, work = null;
 
   function loadScript(src) {
@@ -55,9 +56,8 @@
   }
 
   async function boot() {
-    var wantGpu = !!(await gpuAdapter());
     if (!ortLoaded) {
-      await loadScript(ORT_BASE + (wantGpu ? 'ort.webgpu.min.js' : 'ort.wasm.min.js'));
+      await loadScript(ORT_BASE + 'ort.wasm.min.js');
       ort.env.wasm.wasmPaths = ORT_BASE;
       // Shared memory needs a cross-origin isolated page; without it the runtime stays on one thread.
       ort.env.wasm.numThreads = global.crossOriginIsolated
@@ -65,28 +65,33 @@
       ort.env.logLevel = 'error';
       ortLoaded = true;
     }
-    var buf = await fetchModel(MODEL_URL, onProgress);
-    var tries = wantGpu ? ['webgpu', 'wasm'] : ['wasm'];
-    var lastErr = null;
-    for (var i = 0; i < tries.length; i++) {
-      try {
-        session = await ort.InferenceSession.create(buf, {
-          executionProviders: [tries[i]],
-          graphOptimizationLevel: 'all'
-        });
-        engine = tries[i] === 'webgpu' ? 'WebGPU' : 'WASM';
-        break;
-      } catch (err) {
-        lastErr = err;
-        session = null;
-      }
-    }
-    if (!session) throw lastErr || new Error('the model could not start');
-    inputSize = engine === 'WebGPU' ? INPUT_GPU : INPUT_WASM;
+    modelBuf = await fetchModel(MODEL_URL, onProgress);
+    // WASM only. onnxruntime-web's WebGPU backend answers with an all-zero tensor on
+    // some phone GPUs: every anchor comes back at sigmoid(0) = 0.50, which draws a
+    // dozen boxes all labelled the same class at exactly 50%. It was also slower than
+    // WASM on the phones we measured, so it buys nothing.
+    session = await ort.InferenceSession.create(modelBuf, {
+      executionProviders: ['wasm'],
+      graphOptimizationLevel: 'all'
+    });
+    engine = 'WASM';
+    inputSize = INPUT_WASM;
+  }
+
+  /* A backend that hands back an all-zero output has not seen the picture at all:
+   * sigmoid(0) is 0.50 for every anchor and every class. Detect that instead of
+   * drawing its guesses as if they were detections. */
+  function blind(data) {
+    var mn = Infinity, mx = -Infinity;
+    for (var i = 0; i < data.length; i += 97) { var v = data[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+    return !(mx - mn > 1e-4);
   }
 
   function dims(src) {
-    return { w: src.videoWidth || src.width || 0, h: src.videoHeight || src.height || 0 };
+    return {
+      w: src.videoWidth || src.naturalWidth || src.width || 0,
+      h: src.videoHeight || src.naturalHeight || src.height || 0
+    };
   }
 
   function preprocess(bitmap) {
@@ -225,13 +230,28 @@
     return canvas;
   }
 
+  function loadImage(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('the image could not be read')); };
+      img.src = src;
+    });
+  }
+
   async function toBitmap(source) {
     if (typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap) return source;
-    if (source instanceof Blob) return await createImageBitmap(source);
-    if (typeof source === 'string') {
-      var res = await fetch(source);
-      if (!res.ok) throw new Error('image load failed (' + res.status + ')');
-      return await createImageBitmap(await res.blob());
+    // A phone photo is stored sideways with an EXIF orientation tag. An <img> is the
+    // one decoder every browser applies that tag to, so the model sees exactly the
+    // picture the page shows. createImageBitmap ignored the tag here and the model was
+    // reading the scene on its side.
+    if (source instanceof Blob || typeof source === 'string') {
+      var url = typeof source === 'string' ? source : URL.createObjectURL(source);
+      try {
+        return await loadImage(url);
+      } finally {
+        if (typeof source !== 'string') setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+      }
     }
     return await createImageBitmap(source);
   }
@@ -277,8 +297,13 @@
       var t0 = performance.now();
       var results = await session.run(feeds);
       var ms = performance.now() - t0;
+      var out = results[session.outputNames[0]];
+      if (blind(out.data)) {
+        return { dets: [], ms: ms, width: pre.w, height: pre.h, skipped: true,
+                 engine: engine, inputSize: inputSize, blind: true };
+      }
       return {
-        dets: postprocess(results[session.outputNames[0]], pre),
+        dets: postprocess(out, pre),
         ms: ms,
         width: pre.w,
         height: pre.h,
@@ -292,21 +317,26 @@
       if (!session) await (booting || (booting = boot()));
       if (!session) throw new Error('the model is not loaded');
       var bitmap = await toBitmap(source);
-      var pre = preprocess(bitmap);
+      var was = inputSize;
+      inputSize = INPUT_PHOTO;                 // a still is worth the extra time
+      var pre;
+      try { pre = preprocess(bitmap); } finally { inputSize = was; }
       if (!pre) throw new Error('the image could not be read');
       var feeds = {};
       feeds[session.inputNames[0]] = pre.tensor;
       var t0 = performance.now();
       var results = await session.run(feeds);
       var ms = performance.now() - t0;
-      var dets = postprocess(results[session.outputNames[0]], pre);
+      var out = results[session.outputNames[0]];
+      if (blind(out.data)) throw new Error('the model returned no usable output');
+      var dets = postprocess(out, pre);
       var lang = (opts && opts.lang) || 'en';
       return {
         canvas: draw(bitmap, dets, lang),
         dets: dets,
         ms: ms,
         engine: engine,
-        inputSize: inputSize,
+        inputSize: INPUT_PHOTO,
         labels: dets.map(function (d) { return label(names[d.cls], lang); })
       };
     }
