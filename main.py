@@ -5,6 +5,8 @@ detected class names. Pass `accept-language: ar` for Arabic class names.
 """
 import base64
 import io
+import json
+from pathlib import Path
 
 import numpy as np
 from fastapi import Body, FastAPI, Header, HTTPException
@@ -16,6 +18,8 @@ from ultralytics import YOLO
 from page import HTML_PAGE
 
 MODEL_PATH = "yolov8n.pt"
+ONNX_PATH = Path(__file__).with_name("yolov8n.onnx")
+LIVE_PATH = Path(__file__).with_name("live.html")
 
 app = FastAPI(title="YOLOv8 Object Detection API", version="1.0.0")
 
@@ -112,3 +116,31 @@ def sample_image():
 @app.get("/", response_class=HTMLResponse)
 def index():
     return HTML_PAGE
+
+
+@app.get("/live", response_class=HTMLResponse)
+def live():
+    """Live camera page. YOLOv8n runs in the browser, so the page only needs the
+    class names and the Arabic labels from here."""
+    names = [model.names[i] for i in range(len(model.names))]
+    html = LIVE_PATH.read_text(encoding="utf-8")
+    html = html.replace("__COCO_NAMES__", json.dumps(names, ensure_ascii=False))
+    html = html.replace("__AR_LABELS__", json.dumps(ARABIC, ensure_ascii=False))
+    # Cross-origin isolation lets onnxruntime-web use several WASM threads, which is the
+    # difference between a slideshow and a live view on machines without WebGPU.
+    return HTMLResponse(
+        html,
+        headers={
+            "Cross-Origin-Opener-Policy": "same-origin",
+            "Cross-Origin-Embedder-Policy": "require-corp",
+        },
+    )
+
+
+@app.get("/static/yolov8n.onnx", include_in_schema=False)
+def onnx_model():
+    return FileResponse(
+        ONNX_PATH,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )

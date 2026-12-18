@@ -41,6 +41,7 @@ HTML_PAGE = """<!doctype html>
       <input type="file" id="file" accept="image/*">
       <button id="run">Detect objects</button>
       <button id="sampleBtn" class="secondary">Try the sample photo</button>
+      <button id="liveBtn" class="secondary">Live camera</button>
       <select id="lang">
         <option value="en">English labels</option>
         <option value="ar">Arabic labels</option>
@@ -104,6 +105,8 @@ async function detect(payload, label) {
     document.getElementById('sampleBtn').disabled = false;
   }
 }
+
+document.getElementById('liveBtn').addEventListener('click', () => { window.location.href = '/live'; });
 
 document.getElementById('run').addEventListener('click', () => {
   const f = fileEl.files[0];
