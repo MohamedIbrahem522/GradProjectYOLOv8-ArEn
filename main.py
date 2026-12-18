@@ -20,6 +20,7 @@ from page import HTML_PAGE
 MODEL_PATH = "yolov8n.pt"
 ONNX_PATH = Path(__file__).with_name("yolov8n.onnx")
 LIVE_PATH = Path(__file__).with_name("live.html")
+DETECTOR_PATH = Path(__file__).with_name("detector.js")
 
 app = FastAPI(title="YOLOv8 Object Detection API", version="1.0.0")
 
@@ -115,7 +116,19 @@ def sample_image():
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    return HTML_PAGE
+    """Upload page. Photos are detected in the browser with the same model the live
+    page uses, so the page only needs the class names and the Arabic labels from here."""
+    names = [model.names[i] for i in range(len(model.names))]
+    html = HTML_PAGE.replace("__COCO_NAMES__", json.dumps(names, ensure_ascii=False))
+    html = html.replace("__AR_LABELS__", json.dumps(ARABIC, ensure_ascii=False))
+    # Same cross-origin isolation as /live, so the browser model can use several WASM threads.
+    return HTMLResponse(
+        html,
+        headers={
+            "Cross-Origin-Opener-Policy": "same-origin",
+            "Cross-Origin-Embedder-Policy": "require-corp",
+        },
+    )
 
 
 @app.get("/live", response_class=HTMLResponse)
@@ -134,6 +147,15 @@ def live():
             "Cross-Origin-Opener-Policy": "same-origin",
             "Cross-Origin-Embedder-Policy": "require-corp",
         },
+    )
+
+
+@app.get("/static/detector.js", include_in_schema=False)
+def detector_js():
+    return FileResponse(
+        DETECTOR_PATH,
+        media_type="application/javascript",
+        headers={"Cache-Control": "public, max-age=3600"},
     )
 
 

@@ -126,12 +126,13 @@
     الموديل: YOLOv8n (COCO، 80 فئة)، حد الثقة 0.35، عتبة التداخل IoU 0.45، ويعمل محليًا عبر onnxruntime-web.
     الإدخال <span dir="ltr">640&times;640</span> على WebGPU و<span dir="ltr">416&times;416</span> على محرك المعالج، وهو ما يحافظ على معدل الإطارات على لابتوب
     من غير كارت رسومات. أول زيارة بتنزّل الموديل (حوالي 13&nbsp;ميجابايت) مع المحرك، وبعدها المتصفح بيحتفظ
-    بيهم في الكاش. كارت الصور بالأعلى ما زال بيستخدم موديل السيرفر.<br>
+    بيهم في الكاش. صور الرفع بتتحلّل في المتصفح برضه بنفس الموديل، والسيرفر بيشتغل بس لو الموديل مش اتحمّل.<br>
     <a href="/">صفحة الرفع</a> &middot; <a href="/docs">توثيق الـ API</a> &middot;
     <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">الكود على GitHub</a> &middot;
     <a href="https://my-portfolio-gamma-five-35.vercel.app/">البورتفوليو</a>
   </footer>
 </div>
+<script src="/static/detector.js"></script>
 <script>
 const COCO_NAMES = __COCO_NAMES__;
 const ARABIC = __AR_LABELS__;
@@ -166,7 +167,7 @@ const I18N = {
     run: 'اكتشاف الأجسام',
     sample: 'جرّب الصورة النموذجية',
     alt: 'نتيجة الكشف بعد رسم الإطارات',
-    foot: 'الموديل: YOLOv8n (COCO، 80 فئة)، حد الثقة 0.35، عتبة التداخل IoU 0.45، ويعمل محليًا عبر onnxruntime-web. الإدخال <span dir="ltr">640&times;640</span> على WebGPU و<span dir="ltr">416&times;416</span> على محرك المعالج، وهو ما يحافظ على معدل الإطارات على لابتوب من غير كارت رسومات. أول زيارة بتنزّل الموديل (حوالي 13&nbsp;ميجابايت) مع المحرك، وبعدها المتصفح بيحتفظ بيهم في الكاش. كارت الصور بالأعلى ما زال بيستخدم موديل السيرفر.<br><a href="/">صفحة الرفع</a> &middot; <a href="/docs">توثيق الـ API</a> &middot; <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">الكود على GitHub</a> &middot; <a href="https://my-portfolio-gamma-five-35.vercel.app/">البورتفوليو</a>',
+    foot: 'الموديل: YOLOv8n (COCO، 80 فئة)، حد الثقة 0.35، عتبة التداخل IoU 0.45، ويعمل محليًا عبر onnxruntime-web. الإدخال <span dir="ltr">640&times;640</span> على WebGPU و<span dir="ltr">416&times;416</span> على محرك المعالج، وهو ما يحافظ على معدل الإطارات على لابتوب من غير كارت رسومات. أول زيارة بتنزّل الموديل (حوالي 13&nbsp;ميجابايت) مع المحرك، وبعدها المتصفح بيحتفظ بيهم في الكاش. صور الرفع بتتحلّل في المتصفح برضه بنفس الموديل، والسيرفر بيشتغل بس لو الموديل مش اتحمّل.<br><a href="/">صفحة الرفع</a> &middot; <a href="/docs">توثيق الـ API</a> &middot; <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">الكود على GitHub</a> &middot; <a href="https://my-portfolio-gamma-five-35.vercel.app/">البورتفوليو</a>',
     loading: 'جارٍ تحميل الموديل...',
     stageOff: 'الكاميرا متوقفة',
     startingGpu: 'جارٍ تشغيل محرك WebGPU...',
@@ -193,7 +194,12 @@ const I18N = {
     pickImage: 'اختر صورة أولًا، أو جرّب الصورة النموذجية.',
     uploadRunning: 'جارٍ تشغيل الموديل...',
     uploadLoading: 'جارٍ تحميل الصورة النموذجية...',
-    uploadDone: (n) => 'عدد الأسماء المكتشفة: ' + n,
+    uploadDone: (n, ms, engine) => 'عدد الأسماء المكتشفة: ' + n + ' · زمن التحليل ' + ms
+      + ' مللي ثانية · المحرك: ' + engine + ' داخل المتصفح',
+    uploadWaiting: 'جارٍ تجهيز الموديل في المتصفح، لحظة واحدة...',
+    uploadServer: 'الموديل داخل المتصفح مش اتحمّل، فالصورة هتروح للسيرفر. الخدمة المجانية بتنام، فالطلب ممكن ياخد لحد دقيقة...',
+    uploadServerDone: (n, s) => 'عدد الأسماء المكتشفة: ' + n + ' · على السيرفر في ' + s
+      + ' ثانية (بديل، لأن الموديل داخل المتصفح مش اتحمّل)',
     uploadError: (m) => 'خطأ: ' + m
   },
   en: {
@@ -217,7 +223,7 @@ const I18N = {
     run: 'Detect objects',
     sample: 'Try the sample photo',
     alt: 'Annotated detection result',
-    foot: 'Model: YOLOv8n (COCO, 80 classes), confidence 0.35, IoU 0.45, run locally with onnxruntime-web. 640&times;640 input on WebGPU, 416&times;416 on the CPU runtime, which is what keeps the frame rate up on a laptop without a GPU. The first visit downloads the model (about 13&nbsp;MB) plus the runtime, then the browser keeps them cached. The photo card above still uses the server model.<br><a href="/">Upload page</a> &middot; <a href="/docs">API docs</a> &middot; <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">source on GitHub</a> &middot; <a href="https://my-portfolio-gamma-five-35.vercel.app/">portfolio</a>',
+    foot: 'Model: YOLOv8n (COCO, 80 classes), confidence 0.35, IoU 0.45, run locally with onnxruntime-web. 640&times;640 input on WebGPU, 416&times;416 on the CPU runtime, which is what keeps the frame rate up on a laptop without a GPU. The first visit downloads the model (about 13&nbsp;MB) plus the runtime, then the browser keeps them cached. Photos are detected in the browser with the same model; the server is only used when the in-browser model cannot load.<br><a href="/">Upload page</a> &middot; <a href="/docs">API docs</a> &middot; <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">source on GitHub</a> &middot; <a href="https://my-portfolio-gamma-five-35.vercel.app/">portfolio</a>',
     loading: 'Loading the model...',
     stageOff: 'Camera is off',
     startingGpu: 'Starting the WebGPU runtime...',
@@ -244,7 +250,12 @@ const I18N = {
     pickImage: 'Pick an image first, or try the sample photo.',
     uploadRunning: 'Running the model...',
     uploadLoading: 'Loading the sample photo...',
-    uploadDone: (n) => 'Detected ' + n + ' label(s).',
+    uploadDone: (n, ms, engine) => 'Detected ' + n + ' label(s) in ' + ms
+      + ' ms in your browser (' + engine + ')',
+    uploadWaiting: 'Preparing the in-browser model, one moment...',
+    uploadServer: 'The in-browser model did not load, so the photo is going to the server. The free instance sleeps, so this can take up to a minute...',
+    uploadServerDone: (n, s) => 'Detected ' + n + ' label(s) in ' + s
+      + ' s on the server (fallback, because the in-browser model did not load)',
     uploadError: (m) => 'Error: ' + m
   }
 };
@@ -305,6 +316,8 @@ function setLang(next) {
   lang = next;
   localStorage.setItem(LANG_KEY, next);
   applyLang();
+  // Redraw the last photo in the new language, so the labels on it match the page.
+  if (lastPhotoSource && PhotoDetect.ready()) detectPhoto(lastPhotoSource);
 }
 
 $('langAr').addEventListener('click', () => setLang('ar'));
@@ -693,10 +706,10 @@ $('switchBtn').addEventListener('click', async () => {
 
 window.addEventListener('resize', () => { if (!running) clearOverlay(); });
 
-/* ---------- photo fallback (server model) ---------- */
+/* ---------- photo detection (same in-browser model as the camera) ---------- */
 
 const uStatus = $('uStatus'), outEl = $('out'), imgEl = $('annotated'), uTagsEl = $('uTags');
-let uploadKey = null, uploadArgs = [];
+let uploadKey = null, uploadArgs = [], lastPhotoSource = null;
 
 function setUpload(key, args) {
   uploadKey = key;
@@ -704,23 +717,75 @@ function setUpload(key, args) {
   uStatus.textContent = msg(key, uploadArgs);
 }
 
-function showUpload(labels, b64) {
-  imgEl.src = 'data:image/jpeg;base64,' + b64;
-  uTagsEl.innerHTML = '';
-  labels.forEach((t) => {
-    const s = document.createElement('span');
-    s.className = 'tag';
-    s.textContent = t;
-    uTagsEl.appendChild(s);
-  });
+function showImage(src) {
+  imgEl.src = src;
   outEl.style.display = 'block';
 }
 
-async function detectUpload(payload) {
-  setUpload('uploadRunning');
-  $('run').disabled = true;
-  $('sampleBtn').disabled = true;
+function showCanvas(canvas) {
+  canvas.toBlob((blob) => {
+    if (imgEl.dataset.url) URL.revokeObjectURL(imgEl.dataset.url);
+    const url = URL.createObjectURL(blob);
+    imgEl.dataset.url = url;
+    showImage(url);
+  }, 'image/jpeg', 0.92);
+}
+
+function showTags(labels) {
+  uTagsEl.innerHTML = '';
+  const seen = new Set();
+  for (const name of labels) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const s = document.createElement('span');
+    s.className = 'tag';
+    s.textContent = name;
+    uTagsEl.appendChild(s);
+  }
+}
+
+function setUploadBusy(on) {
+  $('run').disabled = on;
+  $('sampleBtn').disabled = on;
+}
+
+async function detectPhoto(source) {
+  lastPhotoSource = source;
+  setUploadBusy(true);
   try {
+    if (!PhotoDetect.ready()) {
+      setUpload('uploadWaiting');
+      await modelPromise;
+    }
+    if (!PhotoDetect.ready()) throw new Error('the in-browser model is not loaded');
+    setUpload('uploadRunning');
+    const r = await PhotoDetect.detect(source, { lang });
+    showCanvas(r.canvas);
+    showTags(r.labels);
+    setUpload('uploadDone', [r.dets.length, Math.round(r.ms), r.engine]);
+  } catch (err) {
+    await detectOnServer(source, err);
+  } finally {
+    setUploadBusy(false);
+  }
+}
+
+function readBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+    reader.onerror = () => reject(reader.error || new Error('could not read the file'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/* Fallback only: the free Render instance sleeps after 15 minutes idle. */
+async function detectOnServer(source, cause) {
+  try {
+    setUpload('uploadServer');
+    const blob = source instanceof Blob ? source : await (await fetch(source)).blob();
+    const payload = await readBase64(blob);
+    const started = performance.now();
     const res = await fetch('/predict', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'accept-language': lang === 'ar' ? 'ar' : 'en' },
@@ -728,13 +793,12 @@ async function detectUpload(payload) {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || data.detail || 'Request failed');
-    showUpload(data.class_names, data.image_data);
-    setUpload('uploadDone', [data.class_names.length]);
+    const secs = (performance.now() - started) / 1000;
+    showImage('data:image/jpeg;base64,' + data.image_data);
+    showTags(data.class_names);
+    setUpload('uploadServerDone', [data.class_names.length, secs.toFixed(1)]);
   } catch (err) {
     setUpload('uploadError', [err.message]);
-  } finally {
-    $('run').disabled = false;
-    $('sampleBtn').disabled = false;
   }
 }
 
@@ -747,25 +811,35 @@ $('file').addEventListener('change', () => {
 $('run').addEventListener('click', () => {
   const f = $('file').files[0];
   if (!f) { setUpload('pickImage'); return; }
-  const reader = new FileReader();
-  reader.onload = () => detectUpload(String(reader.result).split(',')[1]);
-  reader.readAsDataURL(f);
+  detectPhoto(f);
 });
 
 $('sampleBtn').addEventListener('click', async () => {
   setUpload('uploadLoading');
-  const res = await fetch('/sample.jpg');
-  const blob = await res.blob();
-  const reader = new FileReader();
-  reader.onload = () => detectUpload(String(reader.result).split(',')[1]);
-  reader.readAsDataURL(blob);
+  try {
+    const res = await fetch('/sample.jpg');
+    if (!res.ok) throw new Error('the sample photo did not load (' + res.status + ')');
+    detectPhoto(await res.blob());
+  } catch (err) {
+    setUpload('uploadError', [err.message]);
+  }
 });
 
 /* ---------- boot ---------- */
 
 applyLang();
 
-initModel().catch((err) => {
+const modelPromise = initModel().then(() => {
+  // The camera already built the session; the photo card reuses it instead of
+  // downloading the model a second time.
+  PhotoDetect.adopt({
+    session: session,
+    engine: epName,
+    inputSize: inputSize,
+    names: COCO_NAMES,
+    arabic: ARABIC
+  });
+}).catch((err) => {
   console.error(err);
   setStatus('modelFail', [err.message], true);
   setStage('stageUnavailable');

@@ -1,0 +1,276 @@
+/* YOLOv8n photo detection that runs inside the browser.
+ *
+ * The upload page (/) and the photo card on the live page (/live) both use this, so a
+ * photo is detected by the same model, with the same labels and the same confidence
+ * settings as the live camera view. Nothing is uploaded: the photo never leaves the
+ * tab. The server (/predict) is only a fallback for when the browser model cannot load.
+ */
+(function (global) {
+  'use strict';
+
+  var ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+  var MODEL_URL = '/static/yolov8n.onnx';
+  var CONF = 0.35;             // same threshold as the live view
+  var IOU = 0.45;              // same NMS threshold as the live view
+  var INPUT_GPU = 640, INPUT_WASM = 416;
+
+  var names = [], arabic = {}, onProgress = null;
+  var session = null, engine = null, inputSize = INPUT_WASM;
+  var ortLoaded = false, booting = null, work = null;
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.crossOrigin = 'anonymous';
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('Could not load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  async function gpuAdapter() {
+    if (!navigator.gpu || !navigator.gpu.requestAdapter) return null;
+    try { return await navigator.gpu.requestAdapter(); } catch (e) { return null; }
+  }
+
+  async function fetchModel(url, report) {
+    var res = await fetch(url);
+    if (!res.ok) throw new Error('model download failed (' + res.status + ')');
+    var total = Number(res.headers.get('content-length') || 0);
+    if (!res.body || !res.body.getReader) return await res.arrayBuffer();
+    var reader = res.body.getReader();
+    var chunks = [], got = 0;
+    for (;;) {
+      var step = await reader.read();
+      if (step.done) break;
+      chunks.push(step.value);
+      got += step.value.length;
+      if (report) report(got, total);
+    }
+    var out = new Uint8Array(got), off = 0;
+    for (var i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+    return out.buffer;
+  }
+
+  async function boot() {
+    var wantGpu = !!(await gpuAdapter());
+    if (!ortLoaded) {
+      await loadScript(ORT_BASE + (wantGpu ? 'ort.webgpu.min.js' : 'ort.wasm.min.js'));
+      ort.env.wasm.wasmPaths = ORT_BASE;
+      // Shared memory needs a cross-origin isolated page; without it the runtime stays on one thread.
+      ort.env.wasm.numThreads = global.crossOriginIsolated
+        ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)) : 1;
+      ort.env.logLevel = 'error';
+      ortLoaded = true;
+    }
+    var buf = await fetchModel(MODEL_URL, onProgress);
+    var tries = wantGpu ? ['webgpu', 'wasm'] : ['wasm'];
+    var lastErr = null;
+    for (var i = 0; i < tries.length; i++) {
+      try {
+        session = await ort.InferenceSession.create(buf, {
+          executionProviders: [tries[i]],
+          graphOptimizationLevel: 'all'
+        });
+        engine = tries[i] === 'webgpu' ? 'WebGPU' : 'WASM';
+        break;
+      } catch (err) {
+        lastErr = err;
+        session = null;
+      }
+    }
+    if (!session) throw lastErr || new Error('the model could not start');
+    inputSize = engine === 'WebGPU' ? INPUT_GPU : INPUT_WASM;
+  }
+
+  function preprocess(bitmap) {
+    var S = inputSize;
+    if (!work) work = document.createElement('canvas');
+    if (work.width !== S) { work.width = S; work.height = S; }
+    var ctx = work.getContext('2d', { willReadFrequently: true });
+    var s = Math.min(S / bitmap.width, S / bitmap.height);
+    var nw = Math.round(bitmap.width * s), nh = Math.round(bitmap.height * s);
+    var dx = Math.floor((S - nw) / 2), dy = Math.floor((S - nh) / 2);
+    ctx.fillStyle = 'rgb(114,114,114)';
+    ctx.fillRect(0, 0, S, S);
+    ctx.drawImage(bitmap, dx, dy, nw, nh);
+    var px = ctx.getImageData(0, 0, S, S).data;
+    var plane = S * S;
+    var f = new Float32Array(3 * plane);
+    for (var i = 0, p = 0; i < plane; i++, p += 4) {
+      f[i] = px[p] / 255;
+      f[plane + i] = px[p + 1] / 255;
+      f[2 * plane + i] = px[p + 2] / 255;
+    }
+    return {
+      tensor: new ort.Tensor('float32', f, [1, 3, S, S]),
+      s: s, dx: dx, dy: dy, w: bitmap.width, h: bitmap.height
+    };
+  }
+
+  function iou(a, b) {
+    var x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]);
+    var x2 = Math.min(a[2], b[2]), y2 = Math.min(a[3], b[3]);
+    var w = Math.max(0, x2 - x1), h = Math.max(0, y2 - y1);
+    var inter = w * h;
+    var union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter;
+    return union > 0 ? inter / union : 0;
+  }
+
+  function postprocess(out, pre) {
+    var dims = out.dims;
+    var n = dims[2], rows = dims[1], classes = rows - 4;
+    var data = out.data;
+    var boxes = [];
+    for (var i = 0; i < n; i++) {
+      var best = -1, bestScore = 0;
+      for (var c = 0; c < classes; c++) {
+        var v = data[(4 + c) * n + i];
+        if (v > bestScore) { bestScore = v; best = c; }
+      }
+      if (bestScore < CONF) continue;
+      var cx = data[i], cy = data[n + i], bw = data[2 * n + i], bh = data[3 * n + i];
+      boxes.push({
+        cls: best,
+        score: bestScore,
+        xyxy: [
+          (cx - bw / 2 - pre.dx) / pre.s,
+          (cy - bh / 2 - pre.dy) / pre.s,
+          (cx + bw / 2 - pre.dx) / pre.s,
+          (cy + bh / 2 - pre.dy) / pre.s
+        ]
+      });
+    }
+    boxes.sort(function (a, b) { return b.score - a.score; });
+    var kept = [];
+    for (var j = 0; j < boxes.length; j++) {
+      var box = boxes[j], drop = false;
+      for (var k = 0; k < kept.length; k++) {
+        if (kept[k].cls === box.cls && iou(kept[k].xyxy, box.xyxy) > IOU) { drop = true; break; }
+      }
+      if (!drop) kept.push(box);
+      if (kept.length >= 60) break;
+    }
+    return kept;
+  }
+
+  function label(name, lang) {
+    if (lang === 'ar') return arabic[name] || name;
+    return name;
+  }
+
+  function draw(bitmap, dets, lang) {
+    var w = bitmap.width, h = bitmap.height;
+    var canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, w, h);
+
+    var long = Math.max(w, h);
+    var lw = Math.max(2, Math.round(long / 320));
+    var fs = Math.max(12, Math.round(long / 48));
+    var pad = Math.round(fs * 0.45);
+    var chipH = Math.round(fs * 1.55);
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = '#38e08a';
+    ctx.font = '600 ' + fs + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Noto Sans Arabic", Tahoma, sans-serif';
+    ctx.direction = lang === 'ar' ? 'rtl' : 'ltr';
+    ctx.textAlign = lang === 'ar' ? 'right' : 'left';
+
+    var chips = [];
+    for (var i = 0; i < dets.length; i++) {
+      var d = dets[i];
+      var x1 = d.xyxy[0], y1 = d.xyxy[1];
+      var bw = Math.max(1, d.xyxy[2] - x1), bh = Math.max(1, d.xyxy[3] - y1);
+      ctx.strokeRect(x1, y1, bw, bh);
+
+      var text = label(names[d.cls], lang) + ' ' + Math.round(d.score * 100) + '%';
+      var tw = Math.min(w, ctx.measureText(text).width + pad * 2);
+      var tx = Math.max(0, Math.min(x1, w - tw));
+      var ty = y1 > chipH ? y1 - chipH : y1;
+      var guard = 0, clash = true;
+      while (clash && guard++ < 12) {
+        clash = false;
+        for (var c = 0; c < chips.length; c++) {
+          var r = chips[c];
+          if (tx < r.x + r.w && tx + tw > r.x && ty < r.y + chipH && ty + chipH > r.y) {
+            clash = true;
+            ty += chipH;
+            break;
+          }
+        }
+      }
+      if (ty + chipH > h) ty = Math.max(0, h - chipH);
+      chips.push({ x: tx, y: ty, w: tw });
+      ctx.fillStyle = 'rgba(56,224,138,0.92)';
+      ctx.fillRect(tx, ty, tw, chipH);
+      ctx.fillStyle = '#06230f';
+      ctx.fillText(text, lang === 'ar' ? tx + tw - pad : tx + pad, ty + Math.round(chipH * 0.72));
+    }
+    return canvas;
+  }
+
+  async function toBitmap(source) {
+    if (typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap) return source;
+    if (source instanceof Blob) return await createImageBitmap(source);
+    if (typeof source === 'string') {
+      var res = await fetch(source);
+      if (!res.ok) throw new Error('image load failed (' + res.status + ')');
+      return await createImageBitmap(await res.blob());
+    }
+    return await createImageBitmap(source);
+  }
+
+  global.PhotoDetect = {
+    ready: function () { return !!session; },
+    engine: function () { return engine; },
+    inputSize: function () { return inputSize; },
+
+    /* Download the runtime and the model once, then keep the session for the page. */
+    init: function (opts) {
+      opts = opts || {};
+      if (opts.names) names = opts.names;
+      if (opts.arabic) arabic = opts.arabic;
+      if (opts.onProgress) onProgress = opts.onProgress;
+      if (!booting) booting = boot();
+      return booting;
+    },
+
+    /* Take over the session the live page already built for its camera. */
+    adopt: function (opts) {
+      opts = opts || {};
+      if (opts.names) names = opts.names;
+      if (opts.arabic) arabic = opts.arabic;
+      session = opts.session || null;
+      engine = opts.engine || 'WASM';
+      inputSize = opts.inputSize || INPUT_WASM;
+      booting = Promise.resolve();
+      return booting;
+    },
+
+    /* Detect one photo. Returns the annotated canvas plus the boxes and the inference time. */
+    detect: async function (source, opts) {
+      if (!session) await (booting || (booting = boot()));
+      if (!session) throw new Error('the model is not loaded');
+      var bitmap = await toBitmap(source);
+      var pre = preprocess(bitmap);
+      var feeds = {};
+      feeds[session.inputNames[0]] = pre.tensor;
+      var t0 = performance.now();
+      var results = await session.run(feeds);
+      var ms = performance.now() - t0;
+      var dets = postprocess(results[session.outputNames[0]], pre);
+      var lang = (opts && opts.lang) || 'en';
+      return {
+        canvas: draw(bitmap, dets, lang),
+        dets: dets,
+        ms: ms,
+        engine: engine,
+        inputSize: inputSize,
+        labels: dets.map(function (d) { return label(names[d.cls], lang); })
+      };
+    }
+  };
+})(window);
