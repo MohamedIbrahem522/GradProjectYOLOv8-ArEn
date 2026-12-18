@@ -142,8 +142,8 @@ function setPills(items) {
   const best = new Map();
   for (const item of items) {
     const name = typeof item === 'string' ? item : item.label;
-    const score = typeof item === 'string' ? null : item.score;
-    if (!best.has(name) || (score !== null && score > best.get(name))) best.set(name, score);
+    const score = (typeof item === 'string' || item.score === undefined || item.score === null) ? null : item.score;
+    if (!best.has(name) || (score !== null && (best.get(name) === null || score > best.get(name)))) best.set(name, score);
   }
   let shown = 0;
   for (const [name, score] of best) {
