@@ -70,6 +70,35 @@ html[dir="rtl"] h1 {
   font-size: clamp(42px, 5.4vw, 74px);
 }
 h1 br { content: ""; }
+
+/* Arabic type system: ruqaa carries the display and the labels, Amiri (naskh) carries
+ * anything you actually read in a sentence, because ruqaa below about 18px falls apart. */
+html[dir="rtl"] .btn,
+html[dir="rtl"] .pill { font-family: "Aref Ruqaa", "Amiri", Georgia, serif; }
+html[dir="rtl"] .mark,
+html[dir="rtl"] .seg button,
+html[dir="rtl"] .status,
+html[dir="rtl"] .numbers,
+html[dir="rtl"] footer .links,
+html[dir="rtl"] .lead,
+html[dir="rtl"] footer p { font-family: "Amiri", "Noto Naskh Arabic", Georgia, serif; }
+
+html[dir="rtl"] .mark { font-size: 15.5px; }
+html[dir="rtl"] .mark .tag { font-size: 14px; }
+html[dir="rtl"] .seg button { font-size: 14.5px; }
+html[dir="rtl"] .btn { font-size: 17px; font-weight: 700; }
+html[dir="rtl"] .pill { font-size: 16px; }
+html[dir="rtl"] .numbers { font-size: 14px; }
+html[dir="rtl"] footer { font-size: 15px; }
+html[dir="rtl"] footer p { font-size: 15.5px; line-height: 1.9; }
+html[dir="rtl"] .lead { font-size: 19px; line-height: 1.85; }
+
+/* a warm green wash behind the headline, no image, no cost */
+html[dir="rtl"] body {
+  background:
+    radial-gradient(130% 62% at 50% -14%, rgba(14, 81, 53, .16) 0%, rgba(214, 235, 223, .60) 42%, rgba(251, 252, 251, 0) 76%),
+    var(--bg);
+}
 .lead { margin: 14px auto 0; font-size: 18px; color: var(--muted); max-width: 42ch; text-align: center; }
 
 .status { margin: 12px 0 0; font-size: 13.5px; color: var(--muted); min-height: 0; text-align: center; }
@@ -86,10 +115,14 @@ h1 br { content: ""; }
   align-items: center;
   justify-content: center;
   background: var(--mint);
-  border-radius: var(--radius);
+  border-radius: 20px;
   overflow: hidden;
   min-height: 200px;
-  box-shadow: 0 40px 60px -40px rgba(14, 81, 53, .55);
+  border: 1px solid rgba(14, 81, 53, .10);
+  box-shadow:
+    0 34px 60px -34px rgba(14, 81, 53, .50),
+    0 10px 22px -14px rgba(14, 81, 53, .22),
+    0 0 0 6px rgba(233, 243, 237, .55);
 }
 .stage .media { display: block; width: auto; max-width: 100%; max-height: 72vh; }
 .stage.camera { width: 100%; aspect-ratio: 4 / 3; background: #0c1f17; box-shadow: none; }
@@ -101,7 +134,7 @@ body.camera h1 { margin-top: 26px; }
 .stage canvas.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .stage .idle { color: var(--muted); font-size: 14px; text-align: center; padding: 28px 24px; min-width: 260px; }
 
-.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 26px 0 0; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 24px 0 0; }
 .btn {
   font: inherit; font-size: 16px; font-weight: 600; border-radius: 10px; padding: 14px 24px;
   border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
@@ -115,7 +148,7 @@ body.camera h1 { margin-top: 26px; }
 .fileinput { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
 
 /* caption row */
-.cap { margin-top: 18px; }
+.cap { margin-top: 20px; }
 .pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .pill {
   display: inline-flex; align-items: center; gap: 7px;
@@ -127,7 +160,7 @@ body.camera h1 { margin-top: 26px; }
 .numbers span + span::before { content: "·"; margin: 0 8px; color: var(--line); }
 
 /* footer */
-footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 18px; color: var(--muted); font-size: 14px; text-align: center; }
+footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 20px; color: var(--muted); font-size: 14px; text-align: center; }
 footer p { margin: 0 0 4px; }
 .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin-top: 12px; font-size: 14px; }
 .links a { color: var(--green); text-decoration: none; }
@@ -147,8 +180,15 @@ footer p { margin: 0 0 4px; }
 .pills li:nth-child(5) { animation-delay: .28s; }
 .pills li:nth-child(6) { animation-delay: .34s; }
 .numbers { animation: fadeUp .4s ease both; animation-delay: .3s; }
+/* the live dot breathes, slowly, once every few seconds */
+@keyframes livePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(14, 81, 53, .35); opacity: 1; }
+  55% { box-shadow: 0 0 0 6px rgba(14, 81, 53, 0); opacity: .7; }
+}
+.mark .dot { animation: livePulse 3.2s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .stage .media, .stage canvas.overlay, .pills li, .numbers { animation: none !important; }
+  .stage .media, .stage canvas.overlay, .pills li, .numbers, .mark .dot { animation: none !important; }
 }
 
 /* phone: same hierarchy, tighter */
