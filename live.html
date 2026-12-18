@@ -24,6 +24,7 @@
     <p id="tLead">ارفع صورة أو شغّل الكاميرا، وشوف المربعات على الصورة في لحظة.</p>
   </header>
 
+  <div class="shot" id="shot">
   <div class="stage" id="stage">
     <img id="photo" class="media" alt="" hidden>
     <video id="video" playsinline muted autoplay hidden></video>
@@ -38,6 +39,7 @@
 
   <ul class="pills" id="pills"></ul>
   <p class="numbers" id="numbers"></p>
+  </div>
   <p class="status" id="status"></p>
 
   <div class="actions">
@@ -75,7 +77,7 @@ const ARABIC = __AR_LABELS__;
 const PRIMARY = '__PRIMARY__';          // 'camera' on /live, 'photo' on the upload page
 
 const $ = (id) => document.getElementById(id);
-const stage = $('stage'), photoEl = $('photo'), video = $('video'), overlay = $('overlay'), idle = $('idle');
+const shotEl = $('shot'), stage = $('stage'), photoEl = $('photo'), video = $('video'), overlay = $('overlay'), idle = $('idle');
 const pillsEl = $('pills'), numbersEl = $('numbers'), statusEl = $('status');
 const camBtn = $('camBtn'), camLabel = $('camLabel'), upBtn = $('upBtn'), fileEl = $('file');
 
@@ -181,6 +183,7 @@ function showPhotoUrl(url) {
   overlay.hidden = true;
   idle.hidden = true;
   stage.classList.remove('camera');
+  shotEl.classList.remove('wide');
   mode = 'photo';
 }
 
@@ -191,6 +194,7 @@ function showIdle(text) {
   idle.hidden = false;
   $('idleText').textContent = text;
   stage.classList.remove('camera');
+  shotEl.classList.remove('wide');
   mode = 'photo';
 }
 
@@ -306,6 +310,7 @@ async function startCamera() {
   running = true;
   mode = 'camera';
   stage.classList.add('camera');
+  shotEl.classList.add('wide');
   photoEl.hidden = true;
   idle.hidden = true;
   video.hidden = false;
