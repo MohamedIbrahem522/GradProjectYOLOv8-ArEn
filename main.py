@@ -16,12 +16,11 @@ from PIL import Image
 from pydantic import BaseModel
 from ultralytics import YOLO
 
-from page import HTML_PAGE
-
 MODEL_PATH = "yolov8n.pt"
 ONNX_PATH = Path(__file__).with_name("yolov8n.onnx")
 LIVE_PATH = Path(__file__).with_name("live.html")
 DETECTOR_PATH = Path(__file__).with_name("detector.js")
+DESIGN_PATH = Path(__file__).with_name("design.css")
 
 app = FastAPI(title="YOLOv8 Object Detection API", version="1.0.0")
 
@@ -124,18 +123,23 @@ def sample_image():
     return FileResponse("sample.jpg", media_type="image/jpeg")
 
 
+def render_page(primary: str) -> str:
+    """One template for both entry points; only which action leads changes."""
+    names = [model.names[i] for i in range(len(model.names))]
+    html = LIVE_PATH.read_text(encoding="utf-8")
+    html = html.replace("__COCO_NAMES__", json.dumps(names, ensure_ascii=False))
+    html = html.replace("__AR_LABELS__", json.dumps(ARABIC, ensure_ascii=False))
+    html = html.replace("__PRIMARY__", primary)
+    # Served from this app, so the API is same-origin: the static build fills in its own host.
+    return html.replace("__API_BASE__", "")
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
-    """Upload page. Photos are detected in the browser with the same model the live
-    page uses, so the page only needs the class names and the Arabic labels from here."""
-    names = [model.names[i] for i in range(len(model.names))]
-    html = HTML_PAGE.replace("__COCO_NAMES__", json.dumps(names, ensure_ascii=False))
-    html = html.replace("__AR_LABELS__", json.dumps(ARABIC, ensure_ascii=False))
-    # Served from this app, so the API is same-origin: the static build fills in its own host.
-    html = html.replace("__API_BASE__", "")
+    """Upload page: the photo action leads."""
     # Same cross-origin isolation as /live, so the browser model can use several WASM threads.
     return HTMLResponse(
-        html,
+        render_page("photo"),
         headers={
             "Cross-Origin-Opener-Policy": "same-origin",
             "Cross-Origin-Embedder-Policy": "require-corp",
@@ -145,22 +149,19 @@ def index():
 
 @app.get("/live", response_class=HTMLResponse)
 def live():
-    """Live camera page. YOLOv8n runs in the browser, so the page only needs the
-    class names and the Arabic labels from here."""
-    names = [model.names[i] for i in range(len(model.names))]
-    html = LIVE_PATH.read_text(encoding="utf-8")
-    html = html.replace("__COCO_NAMES__", json.dumps(names, ensure_ascii=False))
-    html = html.replace("__AR_LABELS__", json.dumps(ARABIC, ensure_ascii=False))
-    html = html.replace("__API_BASE__", "")
-    # Cross-origin isolation lets onnxruntime-web use several WASM threads, which is the
-    # difference between a slideshow and a live view on machines without WebGPU.
+    """Live camera page: the camera action leads. The model runs in the browser."""
     return HTMLResponse(
-        html,
+        render_page("camera"),
         headers={
             "Cross-Origin-Opener-Policy": "same-origin",
             "Cross-Origin-Embedder-Policy": "require-corp",
         },
     )
+
+
+@app.get("/static/design.css", include_in_schema=False)
+def design_css():
+    return FileResponse(DESIGN_PATH, media_type="text/css", headers={"Cache-Control": "public, max-age=3600"})
 
 
 @app.get("/static/detector.js", include_in_schema=False)

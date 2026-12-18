@@ -3,313 +3,214 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f172a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f172a'/%3E%3Crect x='7' y='9' width='18' height='14' rx='2' fill='none' stroke='%2338e08a' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2338e08a'/%3E%3C/svg%3E">
-<title>كشف الأجسام بالكاميرا - YOLOv8</title>
-<style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Noto Sans Arabic", "Geeza Pro", Tahoma, sans-serif;
-         background: #0f172a; color: #e6edf7; -webkit-text-size-adjust: 100%; }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 16px 56px; }
-  h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: -0.4px; }
-  p.lead { color: #9fb0c9; margin: 0 0 22px; line-height: 1.6; font-size: 15px; }
-  .card { background: #16203a; border: 1px solid #24314f; border-radius: 14px; padding: 18px; margin-bottom: 18px; }
-  h2 { font-size: 17px; margin: 0 0 12px; }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  button { background: #2f6df6; color: #fff; border: 0; border-radius: 9px; padding: 11px 16px;
-           font-size: 14px; font-weight: 600; cursor: pointer; }
-  button.secondary { background: #24314f; }
-  button:disabled { opacity: .55; cursor: default; }
-  select { background: #0f172a; color: #e6edf7; border: 1px solid #24314f; border-radius: 9px; padding: 10px; font-size: 14px; }
-  input[type=file] { color: #c8d5ea; font-size: 14px; max-width: 100%; }
-  .chk { display: inline-flex; gap: 7px; align-items: center; color: #c8d5ea; font-size: 14px; }
-  .status { color: #9fb0c9; font-size: 14px; min-height: 20px; margin-top: 12px; line-height: 1.5; }
-  .status.warn { color: #ffcf7a; }
-  .stage { position: relative; margin-top: 14px; background: #0a1020; border: 1px solid #24314f;
-           border-radius: 12px; overflow: hidden; min-height: 120px; }
-  .stage video { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: contain; background: #0a1020; }
-  .stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-  .stage-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-               text-align: center; padding: 18px; color: #7d8ea8; font-size: 14px; line-height: 1.6; }
-  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 13px; color: #9fb0c9; }
-  .stats span { background: #1d2b48; border: 1px solid #2c3d61; border-radius: 999px; padding: 5px 11px; }
-  .stats b { color: #e6edf7; font-weight: 600; }
-  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .tag { background: #1d2b48; border: 1px solid #2c3d61; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
-  .out { margin-top: 16px; display: none; }
-  .out img { width: 100%; border-radius: 12px; border: 1px solid #24314f; display: block; }
-  footer { margin-top: 26px; color: #7d8ea8; font-size: 13px; line-height: 1.7; }
-  a { color: #7fb0ff; }
-  code { background: #16203a; padding: 2px 6px; border-radius: 6px; font-size: 12px; }
-  @media (max-width: 480px) {
-    .wrap { padding: 18px 12px 44px; }
-    h1 { font-size: 21px; }
-    p.lead { font-size: 14px; }
-    .card { padding: 14px; border-radius: 12px; }
-    .controls { display: grid; grid-template-columns: 1fr 1fr; }
-    .controls button, .controls select, .controls .chk { width: 100%; }
-    .controls .chk { justify-content: center; background: #1d2b48; border: 1px solid #2c3d61;
-                     border-radius: 9px; padding: 11px 12px; }
-    .stage video { max-height: 52vh; }
-    button, select { font-size: 15px; }
-  }
-
-  .fileinput { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-               overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .filepick { background: #24314f; color: #e6edf7; border-radius: 9px; padding: 11px 16px;
-              font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex;
-              align-items: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fileinput:focus-visible + .filepick { outline: 2px solid #7fb0ff; outline-offset: 2px; }
-  /* language toggle */
-  .seg { display: inline-flex; border: 1px solid #24314f; border-radius: 9px; overflow: hidden; }
-  .segbtn { background: #16203a; color: #9fb0c9; border-radius: 0; padding: 10px 14px; font-weight: 600; }
-  .segbtn[aria-pressed="true"] { background: #2f6df6; color: #fff; }
-  /* direction-agnostic overlay so RTL keeps the canvas over the video */
-  .stage canvas { left: auto; top: auto; inset: 0; }
-  @media (max-width: 480px) {
-    .controls .seg { width: 100%; }
-    .controls .segbtn { flex: 1; padding: 11px 8px; }
-  }
-</style>
+<meta name="theme-color" content="#f7f4ee">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315171c'/%3E%3Crect x='7' y='9' width='18' height='14' rx='2' fill='none' stroke='%23e04a2b' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e04a2b'/%3E%3C/svg%3E">
+<title>كشف الأجسام - YOLOv8</title>
+<link rel="stylesheet" href="/static/design.css">
 </head>
 <body>
-<div class="wrap">
-  <h1 id="tTitle">كشف الأجسام من الكاميرا</h1>
-  <p class="lead" id="tLead">موديل YOLOv8n يشتغل داخل المتصفح على جهازك. وجّه الكاميرا نحو أي شيء، وستتحرك
-  الإطارات معه لحظة بلحظة. الصور لا تُرفع إلى السيرفر إطلاقًا، فالكشف يتم على جهازك مباشرة.</p>
+<div class="page">
 
-  <div class="card">
-    <div class="row controls">
-      <button id="startBtn">تشغيل الكاميرا</button>
-      <button id="switchBtn" class="secondary" hidden>تبديل الكاميرا</button>
-      <button id="stopBtn" class="secondary" hidden>إيقاف</button>
-      <div class="seg" id="seg" role="group" aria-label="لغة الصفحة">
-        <button id="langAr" class="segbtn" type="button" aria-pressed="true">عربي</button>
-        <button id="langEn" class="segbtn" type="button" aria-pressed="false">EN</button>
-      </div>
-      <label class="chk"><input type="checkbox" id="mirror"> <span id="tMirror">عكس الصورة</span></label>
-    </div>
-    <div id="status" class="status">جارٍ تحميل الموديل...</div>
-    <div class="stage" id="stage">
-      <video id="video" playsinline muted autoplay></video>
-      <canvas id="overlay"></canvas>
-      <div class="stage-msg" id="stageMsg">الكاميرا متوقفة</div>
-    </div>
-    <div class="stats">
-      <span><span id="tFps">إطار/ث</span> <b id="fps">0</b></span>
-      <span><span id="tMs">زمن التحليل</span> <b id="ms">-</b></span>
-      <span id="ep">المحرك: -</span>
-      <span><span id="tSize">حجم الإدخال</span> <b id="size">-</b></span>
-      <span><span id="tObjs">الأجسام</span> <b id="objs">0</b></span>
-    </div>
-    <div class="tags" id="tags"></div>
-  </div>
-
-  <div class="card" id="fallback">
-    <h2 id="tNoCam">مفيش كاميرا؟ جرّب صورة</h2>
-    <div class="row">
-      <input type="file" id="file" accept="image/*" class="fileinput">
-      <label class="filepick" id="filePick" for="file">اختر صورة</label>
-      <button id="run">اكتشاف الأجسام</button>
-      <button id="sampleBtn" class="secondary">جرّب الصورة النموذجية</button>
-    </div>
-    <div id="uStatus" class="status"></div>
-    <div class="out" id="out">
-      <img id="annotated" alt="نتيجة الكشف بعد رسم الإطارات">
-      <div class="tags" id="uTags"></div>
+  <div class="topbar">
+    <span class="mark"><b>YOLOv8</b> · <span id="tMark">عرض حي</span></span>
+    <div class="seg" role="group" aria-label="Language">
+      <button id="langAr" type="button" aria-pressed="true">عربي</button>
+      <button id="langEn" type="button" aria-pressed="false">EN</button>
     </div>
   </div>
 
-  <footer id="tFoot">
-    الموديل: YOLOv8n (COCO، 80 فئة)، حد الثقة 0.35، عتبة التداخل IoU 0.45، ويعمل محليًا عبر onnxruntime-web.
-    الإدخال <span dir="ltr">640&times;640</span> على WebGPU و<span dir="ltr">416&times;416</span> على محرك المعالج، وهو ما يحافظ على معدل الإطارات على لابتوب
-    من غير كارت رسومات. أول زيارة بتنزّل الموديل (حوالي 13&nbsp;ميجابايت) مع المحرك، وبعدها المتصفح بيحتفظ
-    بيهم في الكاش. صور الرفع بتتحلّل في المتصفح برضه بنفس الموديل، والسيرفر بيشتغل بس لو الموديل مش اتحمّل.<br>
-    <a href="/">صفحة الرفع</a> &middot; <a href="__API_BASE__/docs">توثيق الـ API</a> &middot;
-    <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">الكود على GitHub</a> &middot;
-    <a href="https://my-portfolio-gamma-five-35.vercel.app/">البورتفوليو</a>
+  <header class="hero">
+    <h1 id="tTitle">كشف الأجسام في المتصفح</h1>
+    <p id="tLead">ارفع صورة أو شغّل الكاميرا، وشوف المربعات على الصورة في لحظة.</p>
+  </header>
+
+  <div class="stage" id="stage">
+    <img id="photo" class="media" alt="" hidden>
+    <video id="video" playsinline muted autoplay hidden></video>
+    <canvas id="overlay" class="overlay" hidden></canvas>
+    <div class="idle" id="idle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="12" cy="12" r="3.2"/>
+      </svg>
+      <span id="idleText">بيتم تجهيز الموديل…</span>
+    </div>
+  </div>
+
+  <ul class="pills" id="pills"></ul>
+  <p class="numbers" id="numbers"></p>
+  <p class="status" id="status"></p>
+
+  <div class="actions">
+    <button class="btn primary" id="camBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/>
+      </svg>
+      <span id="camLabel">شغّل الكاميرا</span>
+    </button>
+    <button class="btn secondary" id="upBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M12 16V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/>
+      </svg>
+      <span id="upLabel">ارفع صورة</span>
+    </button>
+    <input type="file" id="file" accept="image/*" class="fileinput">
+  </div>
+
+  <footer>
+    <p id="tFoot1">الموديل YOLOv8n مدرَّب على COCO، 80 فئة، وحد ثقة 0.35.</p>
+    <p id="tFoot2">الكشف بيتم داخل المتصفح، فالصورة مش بتترفع لأي سيرفر.</p>
+    <div class="links">
+      <a id="docsLink" href="__API_BASE__/docs">API</a>
+      <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">GitHub</a>
+      <a href="https://my-portfolio-gamma-five-35.vercel.app/">Portfolio</a>
+    </div>
   </footer>
+
 </div>
 <script src="/static/detector.js"></script>
 <script>
-const API_BASE = '__API_BASE__';   // empty when the page is served by the API itself
+const API_BASE = '__API_BASE__';
 const COCO_NAMES = __COCO_NAMES__;
 const ARABIC = __AR_LABELS__;
-const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
-const CONF = 0.35, IOU = 0.45;
-// WebGPU handles 640 without breaking a sweat. Plain WASM gets the same accuracy at a
-// smaller input, which is what keeps the frame rate usable on a laptop without a GPU.
-const INPUT_GPU = 640, INPUT_WASM = 416;
-let inputSize = INPUT_WASM;
+const PRIMARY = '__PRIMARY__';          // 'camera' on /live, 'photo' on the upload page
 
-/* ---------- interface text ---------- */
+const $ = (id) => document.getElementById(id);
+const stage = $('stage'), photoEl = $('photo'), video = $('video'), overlay = $('overlay'), idle = $('idle');
+const pillsEl = $('pills'), numbersEl = $('numbers'), statusEl = $('status');
+const camBtn = $('camBtn'), camLabel = $('camLabel'), upBtn = $('upBtn'), fileEl = $('file');
 
 const I18N = {
   ar: {
-    dir: 'rtl', lang: 'ar',
-    docTitle: 'كشف الأجسام بالكاميرا - YOLOv8',
-    title: 'كشف الأجسام من الكاميرا',
-    lead: 'موديل YOLOv8n يشتغل داخل المتصفح على جهازك. وجّه الكاميرا نحو أي شيء، وستتحرك الإطارات معه لحظة بلحظة. الصور لا تُرفع إلى السيرفر إطلاقًا، فالكشف يتم على جهازك مباشرة.',
-    start: 'تشغيل الكاميرا',
-    stop: 'إيقاف',
-    switchCam: 'تبديل الكاميرا',
-    mirror: 'عكس الصورة',
-    fps: 'إطار/ث',
-    ms: 'زمن التحليل',
-    size: 'حجم الإدخال',
-    objs: 'الأجسام',
-    runtime: 'المحرك',
-    noCam: 'مفيش كاميرا؟ جرّب صورة',
-    pickFile: 'اختر صورة',
-    msUnit: 'مللي ثانية',
-    pxUnit: 'بكسل',
-    run: 'اكتشاف الأجسام',
-    sample: 'جرّب الصورة النموذجية',
-    alt: 'نتيجة الكشف بعد رسم الإطارات',
-    foot: 'الموديل: YOLOv8n (COCO، 80 فئة)، حد الثقة 0.35، عتبة التداخل IoU 0.45، ويعمل محليًا عبر onnxruntime-web. الإدخال <span dir="ltr">640&times;640</span> على WebGPU و<span dir="ltr">416&times;416</span> على محرك المعالج، وهو ما يحافظ على معدل الإطارات على لابتوب من غير كارت رسومات. أول زيارة بتنزّل الموديل (حوالي 13&nbsp;ميجابايت) مع المحرك، وبعدها المتصفح بيحتفظ بيهم في الكاش. صور الرفع بتتحلّل في المتصفح برضه بنفس الموديل، والسيرفر بيشتغل بس لو الموديل مش اتحمّل.<br><a href="/">صفحة الرفع</a> &middot; <a href="__API_BASE__/docs">توثيق الـ API</a> &middot; <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">الكود على GitHub</a> &middot; <a href="https://my-portfolio-gamma-five-35.vercel.app/">البورتفوليو</a>',
-    loading: 'جارٍ تحميل الموديل...',
-    stageOff: 'الكاميرا متوقفة',
-    startingGpu: 'جارٍ تشغيل محرك WebGPU...',
-    starting: 'جارٍ تشغيل المحرك...',
-    downloading: 'جارٍ تنزيل الموديل...',
-    downloadingOf: (mb, total) => 'جارٍ تنزيل الموديل: ' + mb + ' من ' + total + ' ميجابايت',
-    downloadingMb: (mb) => 'جارٍ تنزيل الموديل: ' + mb + ' ميجابايت',
-    startingModel: 'جارٍ تشغيل الموديل...',
-    ready: 'الموديل جاهز. اضغط "تشغيل الكاميرا" واسمح بالكاميرا لما المتصفح يطلبها.',
-    asking: 'جارٍ طلب إذن الكاميرا...',
-    running: 'الكاميرا تعمل الآن. الإطارات تتحدّث مع حركة الأشياء.',
-    stopped: 'تم إيقاف الكاميرا.',
-    camRefused: 'تم رفض إذن الكاميرا. اسمح بالكاميرا لهذا الموقع من إعدادات المتصفح، ثم اضغط "تشغيل الكاميرا" مرة أخرى.',
-    camNotFound: 'لا توجد كاميرا على هذا الجهاز.',
-    camBusy: 'الكاميرا مشغولة في تطبيق أو تاب آخر. أغلقها وحاول مرة أخرى.',
-    camOther: (name) => 'تعذّر تشغيل الكاميرا (' + name + ').',
-    camNoApi: 'المتصفح لا يسمح لهذه الصفحة باستخدام الكاميرا.',
-    problemSuffix: 'يمكنك استخدام صورة من الكارت بالأسفل.',
-    stageProblem: 'الكاميرا غير متاحة',
-    stageUnavailable: 'الكشف المباشر غير متاح',
-    stillLoading: 'الموديل لا يزال يُحمَّل، لحظة واحدة...',
-    detectStopped: (m) => 'توقّف الكشف: ' + m,
-    modelFail: (m) => 'لم يتم تحميل الموديل داخل المتصفح (' + m + '). كشف الصور بالأسفل ما زال يعمل.',
-    pickImage: 'اختر صورة أولًا، أو جرّب الصورة النموذجية.',
-    uploadRunning: 'جارٍ تشغيل الموديل...',
-    uploadLoading: 'جارٍ تحميل الصورة النموذجية...',
-    uploadDone: (n, ms, engine) => 'عدد الأسماء المكتشفة: ' + n + ' · زمن التحليل ' + ms
-      + ' مللي ثانية · المحرك: ' + engine + ' داخل المتصفح',
-    uploadWaiting: 'جارٍ تجهيز الموديل في المتصفح، لحظة واحدة...',
-    uploadServer: 'الموديل داخل المتصفح مش اتحمّل، فالصورة هتروح للسيرفر. الخدمة المجانية بتنام، فالطلب ممكن ياخد لحد دقيقة...',
-    uploadServerDone: (n, s) => 'عدد الأسماء المكتشفة: ' + n + ' · على السيرفر في ' + s
-      + ' ثانية (بديل، لأن الموديل داخل المتصفح مش اتحمّل)',
-    uploadError: (m) => 'خطأ: ' + m
+    dir: 'rtl', lang: 'ar', docTitle: 'كشف الأجسام - YOLOv8',
+    mark: 'عرض حي',
+    title: 'كشف الأجسام في المتصفح',
+    lead: 'ارفع صورة أو شغّل الكاميرا، وشوف المربعات على الصورة في لحظة.',
+    camStart: 'شغّل الكاميرا', camStop: 'أوقف الكاميرا', up: 'ارفع صورة',
+    loading: 'بيتم تجهيز الموديل…', working: 'بيتم الكشف…',
+    modelFail: 'الموديل مش اتحمّل',
+    pick: 'اختار صورة أو شغّل الكاميرا',
+    ms: 'مللي ثانية', px: 'بكسل', objects: 'أجسام', fps: 'إطار/ث', sec: 'ثانية',
+    server: 'السيرفر', serverWait: 'بيتم الكشف على السيرفر، ممكن ياخد دقيقة…',
+    serverNote: 'الموديل داخل المتصفح مش اتحمّل، فالنتيجة دي من السيرفر.',
+    camRefused: 'تم رفض إذن الكاميرا. اسمح بيها من إعدادات المتصفح وجرّب تاني.',
+    camNotFound: 'مفيش كاميرا على الجهاز ده.',
+    camBusy: 'الكاميرا مشغولة في تطبيق تاني.',
+    camOther: 'تعذّر تشغيل الكاميرا.', camNoApi: 'المتصفح مش بيسمح بالكاميرا هنا.',
+    foot1: 'الموديل YOLOv8n مدرَّب على COCO، 80 فئة، وحد ثقة 0.35.',
+    foot2: 'الكشف بيتم داخل المتصفح، فالصورة مش بتترفع لأي سيرفر.'
   },
   en: {
-    dir: 'ltr', lang: 'en',
-    docTitle: 'Live Camera Detection - YOLOv8',
-    title: 'Live camera detection',
-    lead: 'YOLOv8n runs inside this browser tab. Point the camera at something and the boxes follow it as it moves. The frames are never uploaded, so this works without waiting for the server.',
-    start: 'Start camera',
-    stop: 'Stop',
-    switchCam: 'Switch camera',
-    mirror: 'Mirror',
-    fps: 'FPS',
-    ms: 'Inference',
-    size: 'Input',
-    objs: 'Objects',
-    runtime: 'runtime',
-    noCam: 'No camera? Use a photo instead',
-    pickFile: 'Choose a photo',
-    msUnit: 'ms',
-    pxUnit: 'px',
-    run: 'Detect objects',
-    sample: 'Try the sample photo',
-    alt: 'Annotated detection result',
-    foot: 'Model: YOLOv8n (COCO, 80 classes), confidence 0.35, IoU 0.45, run locally with onnxruntime-web. 640&times;640 input on WebGPU, 416&times;416 on the CPU runtime, which is what keeps the frame rate up on a laptop without a GPU. The first visit downloads the model (about 13&nbsp;MB) plus the runtime, then the browser keeps them cached. Photos are detected in the browser with the same model; the server is only used when the in-browser model cannot load.<br><a href="/">Upload page</a> &middot; <a href="__API_BASE__/docs">API docs</a> &middot; <a href="https://github.com/MohamedIbrahem522/GradProjectYOLOv8-ArEn">source on GitHub</a> &middot; <a href="https://my-portfolio-gamma-five-35.vercel.app/">portfolio</a>',
-    loading: 'Loading the model...',
-    stageOff: 'Camera is off',
-    startingGpu: 'Starting the WebGPU runtime...',
-    starting: 'Starting the runtime...',
-    downloading: 'Downloading the model...',
-    downloadingOf: (mb, total) => 'Downloading the model: ' + mb + ' of ' + total + ' MB',
-    downloadingMb: (mb) => 'Downloading the model: ' + mb + ' MB',
-    startingModel: 'Starting the model...',
-    ready: 'Model ready. Press "Start camera" and allow the camera when the browser asks.',
-    asking: 'Asking for the camera...',
-    running: 'Camera running. Boxes update as things move.',
-    stopped: 'Camera stopped.',
-    camRefused: 'Camera permission was refused. Allow the camera for this site in the browser settings, then press "Start camera" again.',
-    camNotFound: 'No camera was found on this device.',
-    camBusy: 'The camera is busy in another app or tab. Close it and try again.',
-    camOther: (name) => 'The camera could not start (' + name + ').',
-    camNoApi: 'This browser does not give pages a camera.',
-    problemSuffix: 'You can still use a photo below.',
-    stageProblem: 'Camera unavailable',
-    stageUnavailable: 'Live detection unavailable',
-    stillLoading: 'The model is still loading, one moment...',
-    detectStopped: (m) => 'Detection stopped: ' + m,
-    modelFail: (m) => 'The in-browser model did not load (' + m + '). The photo detection below still works.',
-    pickImage: 'Pick an image first, or try the sample photo.',
-    uploadRunning: 'Running the model...',
-    uploadLoading: 'Loading the sample photo...',
-    uploadDone: (n, ms, engine) => 'Detected ' + n + ' label(s) in ' + ms
-      + ' ms in your browser (' + engine + ')',
-    uploadWaiting: 'Preparing the in-browser model, one moment...',
-    uploadServer: 'The in-browser model did not load, so the photo is going to the server. The free instance sleeps, so this can take up to a minute...',
-    uploadServerDone: (n, s) => 'Detected ' + n + ' label(s) in ' + s
-      + ' s on the server (fallback, because the in-browser model did not load)',
-    uploadError: (m) => 'Error: ' + m
+    dir: 'ltr', lang: 'en', docTitle: 'Object detection - YOLOv8',
+    mark: 'live demo',
+    title: 'Object detection in your browser',
+    lead: 'Upload a photo or turn on the camera and watch the boxes appear instantly.',
+    camStart: 'Turn on camera', camStop: 'Turn off camera', up: 'Upload a photo',
+    loading: 'Getting the model ready…', working: 'Detecting…',
+    modelFail: 'The model did not load',
+    pick: 'Pick a photo or turn on the camera',
+    ms: 'ms', px: 'px', objects: 'objects', fps: 'fps', sec: 's',
+    server: 'server', serverWait: 'Detecting on the server, this can take up to a minute…',
+    serverNote: 'The in-browser model did not load, so this result came from the server.',
+    camRefused: 'Camera permission was refused. Allow it in the browser settings and try again.',
+    camNotFound: 'No camera on this device.',
+    camBusy: 'The camera is busy in another app.',
+    camOther: 'The camera could not start.', camNoApi: 'This browser does not allow the camera here.',
+    foot1: 'YOLOv8n trained on COCO, 80 classes, confidence 0.35.',
+    foot2: 'Detection runs in your browser, so the photo is never uploaded.'
   }
 };
 
 const LANG_KEY = 'yolo-lang';
 let lang = localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar';
-function t(key) { return I18N[lang][key]; }
+const t = (k) => I18N[lang][k];
+let msg = t;
 
-const $ = (id) => document.getElementById(id);
-const video = $('video'), overlay = $('overlay'), statusEl = $('status'), stageMsg = $('stageMsg');
-const fpsEl = $('fps'), msEl = $('ms'), epEl = $('ep'), objsEl = $('objs'), tagsEl = $('tags');
-const sizeEl = $('size'), mirrorEl = $('mirror');
-
-let session = null, epName = '-', ortReady = false;
-let stream = null, running = false, facing = 'environment', mirrored = false;
-let inflight = false, rafId = 0, lastLabelsKey = '';
+let mode = 'photo', stream = null, running = false, facing = 'environment';
+let inflight = false, rafId = 0, lastSource = null, lastPhotoUrl = null, runSeq = 0;
+let modelError = null, modelPromise = null;
 const frameStamps = [];
-let chosenName = '';
-let lastMs = null;
 
-/* ---------- language ---------- */
+/* ---------- rendering ---------- */
 
-function msg(key, args) {
-  const v = I18N[lang][key];
-  return typeof v === 'function' ? v.apply(null, args || []) : v;
+function setStatus(text, warn) {
+  statusEl.textContent = text || '';
+  statusEl.className = warn ? 'status warn' : 'status';
 }
 
-const TEXT_MAP = [
-  ['title', 'tTitle'], ['lead', 'tLead'], ['start', 'startBtn'], ['stop', 'stopBtn'],
-  ['switchCam', 'switchBtn'], ['mirror', 'tMirror'], ['fps', 'tFps'], ['ms', 'tMs'],
-  ['size', 'tSize'], ['objs', 'tObjs'], ['noCam', 'tNoCam'], ['run', 'run'],
-  ['sample', 'sampleBtn']
-];
+function setPills(items) {
+  pillsEl.innerHTML = '';
+  const best = new Map();
+  for (const item of items) {
+    const name = typeof item === 'string' ? item : item.label;
+    const score = typeof item === 'string' ? null : item.score;
+    if (!best.has(name) || (score !== null && score > best.get(name))) best.set(name, score);
+  }
+  let shown = 0;
+  for (const [name, score] of best) {
+    if (shown++ >= 8) break;
+    const li = document.createElement('li');
+    li.className = 'pill';
+    const dot = document.createElement('i');
+    li.appendChild(dot);
+    li.appendChild(document.createTextNode(name));
+    if (score !== null) {
+      const em = document.createElement('em');
+      em.textContent = Math.round(score * 100) + '%';
+      li.appendChild(em);
+    }
+    pillsEl.appendChild(li);
+  }
+}
+
+function setNumbers(parts) {
+  numbersEl.innerHTML = '';
+  for (const part of parts) {
+    if (!part) continue;
+    const span = document.createElement('span');
+    span.textContent = part;
+    numbersEl.appendChild(span);
+  }
+}
+
+function showPhotoUrl(url) {
+  if (lastPhotoUrl && lastPhotoUrl !== url) URL.revokeObjectURL(lastPhotoUrl);
+  lastPhotoUrl = url.startsWith('blob:') ? url : null;
+  photoEl.src = url;
+  photoEl.hidden = false;
+  video.hidden = true;
+  overlay.hidden = true;
+  idle.hidden = true;
+  stage.classList.remove('camera');
+  mode = 'photo';
+}
+
+function showIdle(text) {
+  photoEl.hidden = true;
+  video.hidden = true;
+  overlay.hidden = true;
+  idle.hidden = false;
+  $('idleText').textContent = text;
+  stage.classList.remove('camera');
+  mode = 'photo';
+}
+
+/* ---------- language ---------- */
 
 function applyLang() {
   const pack = I18N[lang];
   document.documentElement.lang = pack.lang;
   document.documentElement.dir = pack.dir;
   document.title = pack.docTitle;
-  for (const [key, id] of TEXT_MAP) $(id).textContent = pack[key];
-  $('tFoot').innerHTML = pack.foot;
-  $('annotated').alt = pack.alt;
-  $('filePick').textContent = chosenName || pack.pickFile;
+  $('tMark').textContent = pack.mark;
+  $('tTitle').textContent = pack.title;
+  $('tLead').textContent = pack.lead;
+  $('tFoot1').textContent = pack.foot1;
+  $('tFoot2').textContent = pack.foot2;
+  camLabel.textContent = running ? pack.camStop : pack.camStart;
+  $('upLabel').textContent = pack.up;
   $('langAr').setAttribute('aria-pressed', String(lang === 'ar'));
   $('langEn').setAttribute('aria-pressed', String(lang === 'en'));
-  renderStatus();
-  stageMsg.textContent = msg(stageKey);
-  epEl.textContent = msg('runtime') + ': ' + epName;
-  if (session) sizeEl.textContent = inputSize + ' ' + pack.pxUnit;
-  if (lastMs !== null) msEl.textContent = lastMs + ' ' + pack.msUnit;
-  if (uploadKey) uStatus.textContent = msg(uploadKey, uploadArgs);
-  lastLabelsKey = '';
-  if (running) renderTagsOnly();
+  if (idle.hidden === false) $('idleText').textContent = modelError ? pack.modelFail : pack.pick;
 }
 
 function setLang(next) {
@@ -317,459 +218,13 @@ function setLang(next) {
   lang = next;
   localStorage.setItem(LANG_KEY, next);
   applyLang();
-  // Redraw the last photo in the new language, so the labels on it match the page.
-  if (lastPhotoSource && PhotoDetect.ready()) detectPhoto(lastPhotoSource);
+  if (lastSource && PhotoDetect.ready()) runPhoto(lastSource);
 }
 
 $('langAr').addEventListener('click', () => setLang('ar'));
 $('langEn').addEventListener('click', () => setLang('en'));
-mirrorEl.addEventListener('change', () => { mirrored = mirrorEl.checked; });
 
-let lastStatus = { key: 'loading', args: [], warn: false, suffix: false };
-function setStatus(key, args, warn) {
-  lastStatus = { key, args: args || [], warn: !!warn, suffix: false };
-  renderStatus();
-}
-function renderStatus() {
-  statusEl.textContent = msg(lastStatus.key, lastStatus.args)
-    + (lastStatus.suffix ? ' ' + msg('problemSuffix') : '');
-  statusEl.className = lastStatus.warn ? 'status warn' : 'status';
-}
-
-let stageKey = 'stageOff';
-function setStage(key) { stageKey = key; stageMsg.textContent = msg(key); }
-
-function label(en) {
-  if (lang === 'ar') return ARABIC[en] || en;
-  return en;
-}
-
-/* ---------- runtime + model ---------- */
-
-function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = src;
-    s.crossOrigin = 'anonymous';
-    s.onload = resolve;
-    s.onerror = () => reject(new Error('Could not load ' + src));
-    document.head.appendChild(s);
-  });
-}
-
-async function gpuAdapter() {
-  if (!navigator.gpu || !navigator.gpu.requestAdapter) return null;
-  try { return await navigator.gpu.requestAdapter(); } catch (e) { return null; }
-}
-
-async function fetchModel(url, onProgress) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('model download failed (' + res.status + ')');
-  const total = Number(res.headers.get('content-length') || 0);
-  if (!res.body || !res.body.getReader) return await res.arrayBuffer();
-  const reader = res.body.getReader();
-  const chunks = [];
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    got += value.length;
-    onProgress(got, total);
-  }
-  const out = new Uint8Array(got);
-  let off = 0;
-  for (const c of chunks) { out.set(c, off); off += c.length; }
-  return out.buffer;
-}
-
-async function initModel() {
-  const force = new URLSearchParams(location.search).get('ep');
-  const adapter = force === 'wasm' ? null : await gpuAdapter();
-  const wantWebGPU = !!adapter;
-  const build = wantWebGPU ? 'ort.webgpu.min.js' : 'ort.wasm.min.js';
-  setStatus(wantWebGPU ? 'startingGpu' : 'starting');
-  await loadScript(ORT_BASE + build);
-  ort.env.wasm.wasmPaths = ORT_BASE;
-  // Shared memory needs a cross-origin isolated page; without it the runtime stays on one thread.
-  const forced = Number(new URLSearchParams(location.search).get('threads'));
-  ort.env.wasm.numThreads = forced > 0 ? forced : (self.crossOriginIsolated
-    ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)) : 1);
-  ort.env.logLevel = 'error';
-  ortReady = true;
-
-  setStatus('downloading');
-  const buf = await fetchModel('/static/yolov8n.onnx', (got, total) => {
-    const mb = (got / 1048576).toFixed(1);
-    setStatus(total ? 'downloadingOf' : 'downloadingMb',
-              total ? [mb, (total / 1048576).toFixed(1)] : [mb]);
-  });
-
-  setStatus('startingModel');
-  const tries = wantWebGPU ? ['webgpu', 'wasm'] : ['wasm'];
-  let lastErr = null;
-  for (const ep of tries) {
-    try {
-      session = await ort.InferenceSession.create(buf, { executionProviders: [ep], graphOptimizationLevel: 'all' });
-      epName = ep === 'webgpu' ? 'WebGPU' : 'WASM';
-      break;
-    } catch (err) { lastErr = err; session = null; }
-  }
-  if (!session) throw lastErr || new Error('model could not start');
-  inputSize = epName === 'WebGPU' ? INPUT_GPU : INPUT_WASM;
-  srcCanvas.width = srcCanvas.height = inputSize;
-  epEl.textContent = msg('runtime') + ': ' + epName;
-  sizeEl.textContent = inputSize + ' ' + msg('pxUnit');
-  setStatus('ready');
-}
-
-/* ---------- camera ---------- */
-
-async function startCamera(which) {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    cameraProblem('camNoApi');
-    return;
-  }
-  stopCamera();
-  setStatus('asking');
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: which }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false
-    });
-  } catch (err) {
-    const name = err && err.name;
-    if (name === 'NotAllowedError' || name === 'SecurityError') {
-      cameraProblem('camRefused');
-    } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-      cameraProblem('camNotFound');
-    } else if (name === 'NotReadableError') {
-      cameraProblem('camBusy');
-    } else {
-      cameraProblem('camOther', [name || 'unknown error']);
-    }
-    return;
-  }
-
-  video.srcObject = stream;
-  facing = which;
-  try { await video.play(); } catch (e) { /* autoplay handled by the muted attribute */ }
-  running = true;
-  stageMsg.style.display = 'none';
-  $('startBtn').hidden = true;
-  $('stopBtn').hidden = false;
-  $('switchBtn').hidden = !(await hasTwoCameras());
-  mirrorEl.checked = which === 'user';
-  mirrored = mirrorEl.checked;
-  setStatus('running');
-  if (!rafId) rafId = requestAnimationFrame(tick);
-}
-
-async function hasTwoCameras() {
-  try {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    return devices.filter((d) => d.kind === 'videoinput').length > 1;
-  } catch (e) { return false; }
-}
-
-function stopCamera() {
-  if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
-  running = false;
-  video.srcObject = null;
-  clearOverlay();
-  $('startBtn').hidden = false;
-  $('stopBtn').hidden = true;
-  $('switchBtn').hidden = true;
-  setStage('stageOff');
-  stageMsg.style.display = 'flex';
-  fpsEl.textContent = '0';
-  objsEl.textContent = '0';
-  tagsEl.innerHTML = '';
-  frameStamps.length = 0;
-}
-
-function cameraProblem(key, args) {
-  lastStatus = { key: key, args: args || [], warn: true, suffix: true };
-  renderStatus();
-  setStage('stageProblem');
-  stageMsg.style.display = 'flex';
-  $('startBtn').hidden = false;
-  $('fallback').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-/* ---------- inference ---------- */
-
-const srcCanvas = document.createElement('canvas');
-srcCanvas.width = srcCanvas.height = inputSize;
-const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
-
-function preprocess() {
-  const S = inputSize;
-  const vw = video.videoWidth, vh = video.videoHeight;
-  const s = Math.min(S / vw, S / vh);
-  const nw = Math.round(vw * s), nh = Math.round(vh * s);
-  const dx = Math.floor((S - nw) / 2), dy = Math.floor((S - nh) / 2);
-  sctx.fillStyle = 'rgb(114,114,114)';
-  sctx.fillRect(0, 0, S, S);
-  sctx.drawImage(video, dx, dy, nw, nh);
-  const px = sctx.getImageData(0, 0, S, S).data;
-  const plane = S * S;
-  const f = new Float32Array(3 * plane);
-  for (let i = 0, p = 0; i < plane; i++, p += 4) {
-    f[i] = px[p] / 255;
-    f[plane + i] = px[p + 1] / 255;
-    f[2 * plane + i] = px[p + 2] / 255;
-  }
-  return { tensor: new ort.Tensor('float32', f, [1, 3, S, S]), s, dx, dy, vw, vh };
-}
-
-function iou(a, b) {
-  const x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]);
-  const x2 = Math.min(a[2], b[2]), y2 = Math.min(a[3], b[3]);
-  const w = Math.max(0, x2 - x1), h = Math.max(0, y2 - y1);
-  const inter = w * h;
-  const union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter;
-  return union > 0 ? inter / union : 0;
-}
-
-function postprocess(out, pre) {
-  const dims = out.dims;
-  const n = dims[2], rows = dims[1], classes = rows - 4;
-  const data = out.data;
-  const boxes = [];
-  for (let i = 0; i < n; i++) {
-    let best = -1, bestScore = 0;
-    for (let c = 0; c < classes; c++) {
-      const v = data[(4 + c) * n + i];
-      if (v > bestScore) { bestScore = v; best = c; }
-    }
-    if (bestScore < CONF) continue;
-    const cx = data[i], cy = data[n + i], w = data[2 * n + i], h = data[3 * n + i];
-    boxes.push({
-      cls: best,
-      score: bestScore,
-      xyxy: [
-        (cx - w / 2 - pre.dx) / pre.s,
-        (cy - h / 2 - pre.dy) / pre.s,
-        (cx + w / 2 - pre.dx) / pre.s,
-        (cy + h / 2 - pre.dy) / pre.s
-      ]
-    });
-  }
-  boxes.sort((a, b) => b.score - a.score);
-  const kept = [];
-  for (const box of boxes) {
-    let drop = false;
-    for (const k of kept) {
-      if (k.cls === box.cls && iou(k.xyxy, box.xyxy) > IOU) { drop = true; break; }
-    }
-    if (!drop) kept.push(box);
-    if (kept.length >= 60) break;
-  }
-  return kept;
-}
-
-function clearOverlay() {
-  const ctx = overlay.getContext('2d');
-  ctx.clearRect(0, 0, overlay.width, overlay.height);
-}
-
-function drawBoxes(dets, vw, vh) {
-  const cssW = video.clientWidth || 1, cssH = video.clientHeight || 1;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const wantW = Math.round(cssW * dpr), wantH = Math.round(cssH * dpr);
-  if (overlay.width !== wantW || overlay.height !== wantH) {
-    overlay.width = wantW;
-    overlay.height = wantH;
-  }
-  const ctx = overlay.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, cssW, cssH);
-
-  // The video is object-fit: contain, so the picture sits inside the element box with
-  // letterbox bars. Map boxes into that content rect, not into the whole element.
-  const scale = Math.min(cssW / vw, cssH / vh);
-  const dw = vw * scale, dh = vh * scale;
-  const offX = (cssW - dw) / 2, offY = (cssH - dh) / 2;
-  const toX = (x) => offX + (mirrored ? dw - x * scale : x * scale);
-  const toY = (y) => offY + y * scale;
-  const labels = [];
-
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#38e08a';
-  ctx.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Noto Sans Arabic", Tahoma, sans-serif';
-  ctx.direction = lang === 'ar' ? 'rtl' : 'ltr';
-  ctx.textAlign = lang === 'ar' ? 'right' : 'left';
-
-  for (const d of dets) {
-    const xa = toX(d.xyxy[0]), xb = toX(d.xyxy[2]);
-    const left = Math.min(xa, xb), w = Math.max(1, Math.abs(xb - xa));
-    const y1 = toY(d.xyxy[1]), h = Math.max(1, toY(d.xyxy[3]) - y1);
-    ctx.strokeRect(left, y1, w, h);
-
-    const text = label(COCO_NAMES[d.cls]) + ' ' + Math.round(d.score * 100) + '%';
-    const tw = ctx.measureText(text).width + 12;
-    const tl = Math.max(offX, Math.min(left, offX + dw - tw));
-    let ty = y1 > 24 ? y1 - 22 : y1;
-    // Nudge the chip down when it would sit on top of one already drawn.
-    let guard = 0;
-    while (guard++ < 12 && labels.some((r) => tl < r.l + r.w && tl + tw > r.l && ty < r.t + 24 && ty + 22 > r.t)) {
-      ty += 24;
-    }
-    labels.push({ l: tl, t: ty, w: tw });
-    ctx.fillStyle = 'rgba(56,224,138,0.92)';
-    ctx.fillRect(tl, ty, tw, 22);
-    ctx.fillStyle = '#06230f';
-    ctx.fillText(text, lang === 'ar' ? tl + tw - 6 : tl + 6, ty + 16);
-  }
-}
-
-function renderTagsOnly() {
-  lastLabelsKey = '';
-  if (lastDets) refreshTags(lastDets);
-}
-
-let lastDets = null;
-
-function refreshTags(dets) {
-  lastDets = dets;
-  const key = dets.map((d) => d.cls + ':' + Math.round(d.score * 100)).join('|') + '|' + lang;
-  if (key === lastLabelsKey) return;
-  lastLabelsKey = key;
-  tagsEl.innerHTML = '';
-  const seen = new Set();
-  for (const d of dets) {
-    const name = label(COCO_NAMES[d.cls]);
-    if (seen.has(name)) continue;
-    seen.add(name);
-    const s = document.createElement('span');
-    s.className = 'tag';
-    s.textContent = name;
-    tagsEl.appendChild(s);
-  }
-  objsEl.textContent = String(dets.length);
-}
-
-async function detectFrame() {
-  const pre = preprocess();
-  const t0 = performance.now();
-  const feeds = {};
-  feeds[session.inputNames[0]] = pre.tensor;
-  const results = await session.run(feeds);
-  const ms = performance.now() - t0;
-  const out = results[session.outputNames[0]];
-  const dets = postprocess(out, pre);
-
-  drawBoxes(dets, pre.vw, pre.vh);
-  refreshTags(dets);
-
-  lastMs = Math.round(ms);
-  msEl.textContent = lastMs + ' ' + msg('msUnit');
-  const now = performance.now();
-  frameStamps.push(now);
-  while (frameStamps.length && now - frameStamps[0] > 1000) frameStamps.shift();
-  fpsEl.textContent = String(frameStamps.length);
-}
-
-async function tick() {
-  rafId = 0;
-  if (!running) return;
-  if (!inflight && session && video.readyState >= 2 && video.videoWidth) {
-    inflight = true;
-    try { await detectFrame(); } catch (err) {
-      console.error(err);
-      setStatus('detectStopped', [err.message], true);
-      running = false;
-    }
-    inflight = false;
-  }
-  if (running) rafId = requestAnimationFrame(tick);
-}
-
-/* ---------- controls ---------- */
-
-$('startBtn').addEventListener('click', async () => {
-  if (!session) { setStatus('stillLoading'); return; }
-  $('startBtn').disabled = true;
-  await startCamera(facing);
-  $('startBtn').disabled = false;
-});
-
-$('stopBtn').addEventListener('click', () => {
-  stopCamera();
-  setStatus('stopped');
-});
-
-$('switchBtn').addEventListener('click', async () => {
-  const next = facing === 'user' ? 'environment' : 'user';
-  await startCamera(next);
-});
-
-window.addEventListener('resize', () => { if (!running) clearOverlay(); });
-
-/* ---------- photo detection (same in-browser model as the camera) ---------- */
-
-const uStatus = $('uStatus'), outEl = $('out'), imgEl = $('annotated'), uTagsEl = $('uTags');
-let uploadKey = null, uploadArgs = [], lastPhotoSource = null;
-
-function setUpload(key, args) {
-  uploadKey = key;
-  uploadArgs = args || [];
-  uStatus.textContent = msg(key, uploadArgs);
-}
-
-function showImage(src) {
-  imgEl.src = src;
-  outEl.style.display = 'block';
-}
-
-function showCanvas(canvas) {
-  canvas.toBlob((blob) => {
-    if (imgEl.dataset.url) URL.revokeObjectURL(imgEl.dataset.url);
-    const url = URL.createObjectURL(blob);
-    imgEl.dataset.url = url;
-    showImage(url);
-  }, 'image/jpeg', 0.92);
-}
-
-function showTags(labels) {
-  uTagsEl.innerHTML = '';
-  const seen = new Set();
-  for (const name of labels) {
-    if (seen.has(name)) continue;
-    seen.add(name);
-    const s = document.createElement('span');
-    s.className = 'tag';
-    s.textContent = name;
-    uTagsEl.appendChild(s);
-  }
-}
-
-function setUploadBusy(on) {
-  $('run').disabled = on;
-  $('sampleBtn').disabled = on;
-}
-
-async function detectPhoto(source) {
-  lastPhotoSource = source;
-  setUploadBusy(true);
-  try {
-    if (!PhotoDetect.ready()) {
-      setUpload('uploadWaiting');
-      await modelPromise;
-    }
-    if (!PhotoDetect.ready()) throw new Error('the in-browser model is not loaded');
-    setUpload('uploadRunning');
-    const r = await PhotoDetect.detect(source, { lang });
-    showCanvas(r.canvas);
-    showTags(r.labels);
-    setUpload('uploadDone', [r.dets.length, Math.round(r.ms), r.engine]);
-  } catch (err) {
-    await detectOnServer(source, err);
-  } finally {
-    setUploadBusy(false);
-  }
-}
+/* ---------- photo ---------- */
 
 function readBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -780,10 +235,27 @@ function readBase64(blob) {
   });
 }
 
-/* Fallback only: the free Render instance sleeps after 15 minutes idle. */
-async function detectOnServer(source, cause) {
+async function runPhoto(source) {
+  const seq = ++runSeq;                  // a newer photo or language switch wins
+  lastSource = source;
+  setStatus(t('working'));
   try {
-    setUpload('uploadServer');
+    if (!PhotoDetect.ready()) await modelPromise;
+    if (!PhotoDetect.ready()) throw modelError || new Error('the model is not loaded');
+    const r = await PhotoDetect.detect(source, { lang });
+    if (seq !== runSeq) return;
+    r.canvas.toBlob((blob) => { if (seq === runSeq) showPhotoUrl(URL.createObjectURL(blob)); }, 'image/jpeg', 0.92);
+    setPills(r.dets.map((d, i) => ({ label: r.labels[i], score: d.score })));
+    setNumbers([Math.round(r.ms) + ' ' + t('ms'), r.engine, r.inputSize + ' ' + t('px'), r.dets.length + ' ' + t('objects')]);
+    setStatus('');
+  } catch (err) {
+    if (seq === runSeq) await serverFallback(source, err);
+  }
+}
+
+async function serverFallback(source, cause) {
+  setStatus(t('serverWait'), true);
+  try {
     const blob = source instanceof Blob ? source : await (await fetch(source)).blob();
     const payload = await readBase64(blob);
     const started = performance.now();
@@ -795,55 +267,175 @@ async function detectOnServer(source, cause) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || data.detail || 'Request failed');
     const secs = (performance.now() - started) / 1000;
-    showImage('data:image/jpeg;base64,' + data.image_data);
-    showTags(data.class_names);
-    setUpload('uploadServerDone', [data.class_names.length, secs.toFixed(1)]);
+    stopCamera(true);
+    showPhotoUrl('data:image/jpeg;base64,' + data.image_data);
+    setPills(data.class_names.map((n) => ({ label: n })));
+    setNumbers([secs.toFixed(1) + ' ' + t('sec'), t('server'), data.class_names.length + ' ' + t('objects')]);
+    setStatus(t('serverNote'), true);
   } catch (err) {
-    setUpload('uploadError', [err.message]);
+    setStatus(String(err.message || err), true);
   }
 }
 
-$('file').addEventListener('change', () => {
-  const f = $('file').files[0];
-  chosenName = f ? f.name : '';
-  $('filePick').textContent = chosenName || msg('pickFile');
+upBtn.addEventListener('click', () => fileEl.click());
+fileEl.addEventListener('change', () => {
+  const f = fileEl.files[0];
+  if (f) runPhoto(f);
 });
 
-$('run').addEventListener('click', () => {
-  const f = $('file').files[0];
-  if (!f) { setUpload('pickImage'); return; }
-  detectPhoto(f);
-});
+/* ---------- camera ---------- */
 
-$('sampleBtn').addEventListener('click', async () => {
-  setUpload('uploadLoading');
+async function startCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus(t('camNoApi'), true); return; }
+  stopCamera(true);
   try {
-    const res = await fetch('/sample.jpg');
-    if (!res.ok) throw new Error('the sample photo did not load (' + res.status + ')');
-    detectPhoto(await res.blob());
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
+    });
   } catch (err) {
-    setUpload('uploadError', [err.message]);
+    const name = err && err.name;
+    const key = (name === 'NotAllowedError' || name === 'SecurityError') ? 'camRefused'
+      : (name === 'NotFoundError' || name === 'OverconstrainedError') ? 'camNotFound'
+      : name === 'NotReadableError' ? 'camBusy' : 'camOther';
+    setStatus(t(key), true);
+    showIdle(t(key));
+    return;
   }
+  video.srcObject = stream;
+  try { await video.play(); } catch (e) { /* muted autoplay */ }
+  running = true;
+  mode = 'camera';
+  stage.classList.add('camera');
+  photoEl.hidden = true;
+  idle.hidden = true;
+  video.hidden = false;
+  overlay.hidden = false;
+  camLabel.textContent = t('camStop');
+  setStatus('');
+  if (!rafId) rafId = requestAnimationFrame(tick);
+}
+
+function stopCamera(keepIdle) {
+  if (stream) { stream.getTracks().forEach((track) => track.stop()); stream = null; }
+  running = false;
+  video.srcObject = null;
+  camLabel.textContent = t('camStart');
+  const ctx = overlay.getContext('2d');
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  frameStamps.length = 0;
+  if (!keepIdle) {
+    if (lastSource && PhotoDetect.ready()) runPhoto(lastSource);
+    else showIdle(t('pick'));
+  }
+}
+
+camBtn.addEventListener('click', () => {
+  if (running) stopCamera(false);
+  else startCamera();
 });
+
+/* ---------- camera overlay ---------- */
+
+function drawBoxes(dets, vw, vh) {
+  const cssW = video.clientWidth || 1, cssH = video.clientHeight || 1;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const wantW = Math.round(cssW * dpr), wantH = Math.round(cssH * dpr);
+  if (overlay.width !== wantW || overlay.height !== wantH) { overlay.width = wantW; overlay.height = wantH; }
+  const ctx = overlay.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  const scale = Math.min(cssW / vw, cssH / vh);
+  const dw = vw * scale, dh = vh * scale;
+  const offX = (cssW - dw) / 2, offY = (cssH - dh) / 2;
+  const chips = [];
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#e04a2b';
+  ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", Tahoma, sans-serif';
+  ctx.direction = lang === 'ar' ? 'rtl' : 'ltr';
+  ctx.textAlign = lang === 'ar' ? 'right' : 'left';
+
+  for (const d of dets) {
+    const x1 = offX + d.xyxy[0] * scale, y1 = offY + d.xyxy[1] * scale;
+    const w = Math.max(1, (d.xyxy[2] - d.xyxy[0]) * scale), h = Math.max(1, (d.xyxy[3] - d.xyxy[1]) * scale);
+    ctx.strokeRect(x1, y1, w, h);
+    const text = (lang === 'ar' ? (ARABIC[COCO_NAMES[d.cls]] || COCO_NAMES[d.cls]) : COCO_NAMES[d.cls])
+      + ' ' + Math.round(d.score * 100) + '%';
+    const tw = ctx.measureText(text).width + 12;
+    const tl = Math.max(offX, Math.min(x1, offX + dw - tw));
+    let ty = y1 > 22 ? y1 - 22 : y1;
+    let guard = 0, clash = true;
+    while (clash && guard++ < 10) {
+      clash = false;
+      for (const c of chips) {
+        if (tl < c.l + c.w && tl + tw > c.l && ty < c.t + 22 && ty + 22 > c.t) { clash = true; ty += 22; break; }
+      }
+    }
+    chips.push({ l: tl, t: ty, w: tw });
+    ctx.fillStyle = 'rgba(224,74,43,0.94)';
+    ctx.fillRect(tl, ty, tw, 22);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(text, lang === 'ar' ? tl + tw - 6 : tl + 6, ty + 15.5);
+  }
+}
+
+async function tick() {
+  rafId = 0;
+  if (!running) return;
+  if (!inflight && PhotoDetect.ready() && video.readyState >= 2 && video.videoWidth) {
+    inflight = true;
+    try {
+      const r = await PhotoDetect.detectFrame(video);
+      drawBoxes(r.dets, r.width, r.height);
+      setPills(r.dets.map((d) => ({ label: lang === 'ar' ? (ARABIC[COCO_NAMES[d.cls]] || COCO_NAMES[d.cls]) : COCO_NAMES[d.cls], score: d.score })));
+      const now = performance.now();
+      frameStamps.push(now);
+      while (frameStamps.length && now - frameStamps[0] > 1000) frameStamps.shift();
+      setNumbers([frameStamps.length + ' ' + t('fps'), Math.round(r.ms) + ' ' + t('ms'), r.dets.length + ' ' + t('objects')]);
+    } catch (err) {
+      setStatus(String(err.message || err), true);
+      running = false;
+    }
+    inflight = false;
+  }
+  if (running) rafId = requestAnimationFrame(tick);
+}
+
+window.addEventListener('resize', () => { if (!running) { const ctx = overlay.getContext('2d'); ctx.clearRect(0, 0, overlay.width, overlay.height); } });
 
 /* ---------- boot ---------- */
 
-applyLang();
+if (PRIMARY === 'photo') {
+  upBtn.classList.remove('secondary');
+  upBtn.classList.add('primary');
+  camBtn.classList.remove('primary');
+  camBtn.classList.add('secondary');
+}
 
-const modelPromise = initModel().then(() => {
-  // The camera already built the session; the photo card reuses it instead of
-  // downloading the model a second time.
-  PhotoDetect.adopt({
-    session: session,
-    engine: epName,
-    inputSize: inputSize,
-    names: COCO_NAMES,
-    arabic: ARABIC
-  });
+applyLang();
+showIdle(t('loading'));
+
+modelPromise = PhotoDetect.init({
+  names: COCO_NAMES,
+  arabic: ARABIC,
+  onProgress: (got, total) => {
+    if (mode === 'camera') return;
+    const mb = (got / 1048576).toFixed(1);
+    $('idleText').textContent = t('loading') + ' ' + mb + (total ? ' / ' + (total / 1048576).toFixed(1) : '') + ' MB';
+  }
+}).then(async () => {
+  setStatus('');
+  try {
+    const res = await fetch('/sample.jpg');
+    if (!res.ok) throw new Error('sample');
+    await runPhoto(await res.blob());
+  } catch (err) {
+    showIdle(t('pick'));
+  }
 }).catch((err) => {
-  console.error(err);
-  setStatus('modelFail', [err.message], true);
-  setStage('stageUnavailable');
+  modelError = err;
+  showIdle(t('modelFail'));
+  setStatus(t('serverNote'), true);
 });
 </script>
 </body>

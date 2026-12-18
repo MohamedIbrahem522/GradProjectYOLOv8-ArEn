@@ -2,9 +2,10 @@
 
 The app on Render serves / and /live itself, filling in the class names and the Arabic
 labels from the loaded model. Cloudflare Pages cannot run that, so this script bakes
-the same two pages, the in-browser detector and the sample photo into site/, with the
-API base pointing at the Render app. Run it after changing page.py, live.html or
-detector.js:  python3 build_site.py
+the same page twice (photo action leading on /, camera action leading on /live), the
+in-browser detector, the stylesheet and the sample photo into site/, with the API base
+pointing at the Render app. Run it after changing live.html, detector.js or design.css:
+python3 build_site.py
 """
 import ast
 import json
@@ -38,11 +39,12 @@ def arabic_map() -> dict:
     return ast.literal_eval(src[start:end])
 
 
-def fill(html: str, arabic: dict) -> str:
+def fill(html: str, arabic: dict, primary: str) -> str:
     html = html.replace("__COCO_NAMES__", json.dumps(COCO_NAMES, ensure_ascii=False))
     html = html.replace("__AR_LABELS__", json.dumps(arabic, ensure_ascii=False))
     html = html.replace("__API_BASE__", API_BASE)
-    for placeholder in ("__COCO_NAMES__", "__AR_LABELS__", "__API_BASE__"):
+    html = html.replace("__PRIMARY__", primary)
+    for placeholder in ("__COCO_NAMES__", "__AR_LABELS__", "__API_BASE__", "__PRIMARY__"):
         if placeholder in html:
             raise SystemExit(f"{placeholder} was left in the output")
     return html
@@ -57,14 +59,12 @@ def main() -> None:
 
     (SITE / "static").mkdir(parents=True, exist_ok=True)
 
-    page = (ROOT / "page.py").read_text(encoding="utf-8")
-    page = page[page.index('HTML_PAGE = """') + len('HTML_PAGE = """'): page.rindex('"""')]
-    (SITE / "index.html").write_text(fill(page, arabic), encoding="utf-8")
-
-    live = (ROOT / "live.html").read_text(encoding="utf-8")
-    (SITE / "live.html").write_text(fill(live, arabic), encoding="utf-8")
+    app = (ROOT / "live.html").read_text(encoding="utf-8")
+    (SITE / "index.html").write_text(fill(app, arabic, "photo"), encoding="utf-8")
+    (SITE / "live.html").write_text(fill(app, arabic, "camera"), encoding="utf-8")
 
     shutil.copyfile(ROOT / "detector.js", SITE / "static" / "detector.js")
+    shutil.copyfile(ROOT / "design.css", SITE / "static" / "design.css")
     shutil.copyfile(ROOT / "sample.jpg", SITE / "sample.jpg")
     shutil.copyfile(ROOT / "yolov8n.onnx", SITE / "static" / "yolov8n.onnx")
 

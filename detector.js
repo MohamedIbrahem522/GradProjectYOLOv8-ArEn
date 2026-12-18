@@ -84,13 +84,18 @@
     inputSize = engine === 'WebGPU' ? INPUT_GPU : INPUT_WASM;
   }
 
+  function dims(src) {
+    return { w: src.videoWidth || src.width || 0, h: src.videoHeight || src.height || 0 };
+  }
+
   function preprocess(bitmap) {
     var S = inputSize;
+    var size = dims(bitmap);
     if (!work) work = document.createElement('canvas');
     if (work.width !== S) { work.width = S; work.height = S; }
     var ctx = work.getContext('2d', { willReadFrequently: true });
-    var s = Math.min(S / bitmap.width, S / bitmap.height);
-    var nw = Math.round(bitmap.width * s), nh = Math.round(bitmap.height * s);
+    var s = Math.min(S / size.w, S / size.h);
+    var nw = Math.round(size.w * s), nh = Math.round(size.h * s);
     var dx = Math.floor((S - nw) / 2), dy = Math.floor((S - nh) / 2);
     ctx.fillStyle = 'rgb(114,114,114)';
     ctx.fillRect(0, 0, S, S);
@@ -105,7 +110,7 @@
     }
     return {
       tensor: new ort.Tensor('float32', f, [1, 3, S, S]),
-      s: s, dx: dx, dy: dy, w: bitmap.width, h: bitmap.height
+      s: s, dx: dx, dy: dy, w: size.w, h: size.h
     };
   }
 
@@ -174,7 +179,7 @@
     var pad = Math.round(fs * 0.45);
     var chipH = Math.round(fs * 1.55);
     ctx.lineWidth = lw;
-    ctx.strokeStyle = '#38e08a';
+    ctx.strokeStyle = '#e04a2b';
     ctx.font = '600 ' + fs + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Noto Sans Arabic", Tahoma, sans-serif';
     ctx.direction = lang === 'ar' ? 'rtl' : 'ltr';
     ctx.textAlign = lang === 'ar' ? 'right' : 'left';
@@ -204,9 +209,9 @@
       }
       if (ty + chipH > h) ty = Math.max(0, h - chipH);
       chips.push({ x: tx, y: ty, w: tw });
-      ctx.fillStyle = 'rgba(56,224,138,0.92)';
+      ctx.fillStyle = 'rgba(224,74,43,0.94)';
       ctx.fillRect(tx, ty, tw, chipH);
-      ctx.fillStyle = '#06230f';
+      ctx.fillStyle = '#fff';
       ctx.fillText(text, lang === 'ar' ? tx + tw - pad : tx + pad, ty + Math.round(chipH * 0.72));
     }
     return canvas;
@@ -248,6 +253,26 @@
       inputSize = opts.inputSize || INPUT_WASM;
       booting = Promise.resolve();
       return booting;
+    },
+
+    /* Detect one video frame: boxes in source pixels, no drawing. */
+    detectFrame: async function (source) {
+      if (!session) await (booting || (booting = boot()));
+      if (!session) throw new Error('the model is not loaded');
+      var pre = preprocess(source);
+      var feeds = {};
+      feeds[session.inputNames[0]] = pre.tensor;
+      var t0 = performance.now();
+      var results = await session.run(feeds);
+      var ms = performance.now() - t0;
+      return {
+        dets: postprocess(results[session.outputNames[0]], pre),
+        ms: ms,
+        width: pre.w,
+        height: pre.h,
+        engine: engine,
+        inputSize: inputSize
+      };
     },
 
     /* Detect one photo. Returns the annotated canvas plus the boxes and the inference time. */

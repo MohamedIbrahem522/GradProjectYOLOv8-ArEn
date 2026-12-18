@@ -1,0 +1,140 @@
+/* Light product page for the YOLOv8 demo. One accent, paper background, near-black ink.
+   Logical properties throughout so the Arabic (RTL) layout is first-class, not mirrored. */
+
+:root {
+  --paper: #f7f4ee;
+  --card: #fffdf9;
+  --ink: #15171c;
+  --muted: #6d675e;
+  --faint: #9a938a;
+  --line: #e4ded3;
+  --accent: #e04a2b;
+  --accent-ink: #b93a1f;
+  --radius: 20px;
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", "Geeza Pro", Tahoma, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page { max-width: 1040px; margin: 0 auto; padding: 22px 24px 48px; }
+
+/* ---------- top bar: language toggle only ---------- */
+
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.mark { font-size: 13px; letter-spacing: 0.02em; color: var(--faint); }
+.mark b { color: var(--ink); font-weight: 600; letter-spacing: 0; }
+
+.seg { display: inline-flex; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button {
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600;
+  padding: 5px 12px; border-radius: 999px; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+/* ---------- hero ---------- */
+
+.hero { padding: 40px 0 26px; }
+.hero h1 {
+  margin: 0;
+  font-size: clamp(34px, 5.6vw, 62px);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  max-width: 18ch;
+}
+html[dir="rtl"] .hero h1 { letter-spacing: 0; max-width: 22ch; }
+.hero p { margin: 14px 0 0; font-size: clamp(16px, 1.5vw, 19px); color: var(--muted); max-width: 46ch; }
+
+/* ---------- the detection is the hero ---------- */
+
+.stage {
+  position: relative;
+  background: #f2ece3;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(21, 23, 28, 0.04), 0 18px 40px -22px rgba(21, 23, 28, 0.35);
+}
+.stage .media { display: block; width: 100%; height: auto; max-height: 68vh; object-fit: contain; }
+.stage.camera { aspect-ratio: 16 / 9; }
+.stage video { display: block; width: 100%; height: 100%; max-height: 68vh; object-fit: contain; background: #111; }
+.stage canvas.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.stage .idle {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; color: var(--faint); font-size: 14px; text-align: center; padding: 20px;
+}
+.stage .idle svg { width: 34px; height: 34px; opacity: 0.5; }
+
+/* ---------- pills + numbers ---------- */
+
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; min-height: 30px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+  padding: 5px 13px 5px 11px; font-size: 13.5px; color: var(--ink);
+}
+html[dir="rtl"] .pill { padding: 5px 11px 5px 13px; }
+.pill i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+.pill em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.numbers { margin: 12px 0 0; font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.numbers span + span::before { content: "·"; margin: 0 9px; color: var(--faint); }
+
+/* ---------- two actions ---------- */
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 0; }
+.btn {
+  font: inherit; font-size: 15px; font-weight: 600; border-radius: 13px; padding: 13px 22px;
+  border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 9px;
+  transition: transform .06s ease, background .15s ease, border-color .15s ease;
+}
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.primary:hover { background: var(--accent-ink); }
+.btn.secondary { background: transparent; color: var(--ink); border-color: rgba(21, 23, 28, 0.18); }
+.btn.secondary:hover { border-color: rgba(21, 23, 28, 0.4); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn svg { width: 17px; height: 17px; }
+
+.status { margin: 14px 0 0; font-size: 13.5px; color: var(--muted); min-height: 20px; }
+.status.warn { color: var(--accent-ink); }
+
+.fileinput { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+
+/* ---------- footer ---------- */
+
+footer { margin-top: 54px; border-top: 1px solid var(--line); padding-top: 20px; color: var(--muted); font-size: 13.5px; }
+footer p { margin: 0 0 4px; }
+.links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: 13px; }
+.links a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 1px; }
+.links a:hover { color: var(--ink); border-color: var(--ink); }
+
+/* ---------- 390px: its own layout ---------- */
+
+@media (max-width: 560px) {
+  .page { padding: 16px 16px 40px; }
+  .hero { padding: 26px 0 20px; }
+  .hero h1 { font-size: 33px; line-height: 1.12; max-width: 100%; }
+  .hero p { font-size: 15.5px; margin-top: 10px; }
+  .stage { margin-inline: -16px; border-radius: 0; border-inline: 0; }
+  .stage .media { max-height: 58vh; }
+  .pills { gap: 7px; margin-top: 14px; }
+  .pill { font-size: 13px; }
+  .actions { display: grid; grid-template-columns: 1fr; gap: 9px; margin-top: 22px; }
+  .btn { justify-content: center; padding: 14px 18px; }
+  .numbers { font-size: 12px; }
+  footer { margin-top: 38px; }
+}
