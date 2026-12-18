@@ -19,8 +19,19 @@
     </div>
   </div>
 
-  <h1 id="tTitle">كشف الأجسام في المتصفح</h1>
+  <h1 id="tTitle">كشف الأجسام<br>في المتصفح</h1>
   <p class="lead" id="tLead">ارفع صورة أو شغّل الكاميرا، وشوف المربعات على الصورة في لحظة.</p>
+
+  <p class="status" id="status"></p>
+
+  <div class="result" id="shot">
+    <div class="stage" id="stage">
+      <img id="photo" class="media" alt="" hidden>
+      <video id="video" playsinline muted autoplay hidden></video>
+      <canvas id="overlay" class="overlay" hidden></canvas>
+      <div class="idle" id="idle"><span id="idleText">بيتم تجهيز الموديل…</span></div>
+    </div>
+  </div>
 
   <div class="actions">
     <button class="btn primary" id="upBtn" type="button">
@@ -38,15 +49,7 @@
     <input type="file" id="file" accept="image/*" class="fileinput">
   </div>
 
-  <p class="status" id="status"></p>
-
-  <div class="result" id="shot">
-    <div class="stage" id="stage">
-      <img id="photo" class="media" alt="" hidden>
-      <video id="video" playsinline muted autoplay hidden></video>
-      <canvas id="overlay" class="overlay" hidden></canvas>
-      <div class="idle" id="idle"><span id="idleText">بيتم تجهيز الموديل…</span></div>
-    </div>
+  <div class="cap">
     <ul class="pills" id="pills"></ul>
     <p class="numbers" id="numbers"></p>
   </div>
@@ -62,6 +65,7 @@
   </footer>
 
 </div>
+
 <script src="/static/detector.js"></script>
 <script>
 const API_BASE = '__API_BASE__';
@@ -78,7 +82,7 @@ const I18N = {
   ar: {
     dir: 'rtl', lang: 'ar', docTitle: 'كشف الأجسام - YOLOv8',
     mark: 'عرض حي',
-    title: 'كشف الأجسام في المتصفح',
+    title: 'كشف الأجسام<br>في المتصفح',
     lead: 'ارفع صورة أو شغّل الكاميرا، وشوف المربعات في لحظة.',
     camStart: 'شغّل الكاميرا', camStop: 'أوقف الكاميرا', up: 'ارفع صورة',
     loading: 'بيتم تجهيز الموديل…', working: 'بيتم الكشف…',
@@ -97,7 +101,7 @@ const I18N = {
   en: {
     dir: 'ltr', lang: 'en', docTitle: 'Object detection - YOLOv8',
     mark: 'live demo',
-    title: 'Object detection in your browser',
+    title: 'Object detection<br>in your browser',
     lead: 'Upload a photo or turn on the camera and watch the boxes appear.',
     camStart: 'Turn on camera', camStop: 'Turn off camera', up: 'Upload a photo',
     loading: 'Getting the model ready…', working: 'Detecting…',
@@ -199,7 +203,7 @@ function applyLang() {
   document.documentElement.dir = pack.dir;
   document.title = pack.docTitle;
   $('tMark').textContent = pack.mark;
-  $('tTitle').textContent = pack.title;
+  $('tTitle').innerHTML = pack.title;
   $('tLead').textContent = pack.lead;
   $('tFoot1').textContent = pack.foot1;
   $('tFoot2').textContent = pack.foot2;
