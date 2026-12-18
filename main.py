@@ -1,101 +1,114 @@
-from ultralytics import YOLO
-from typing import Annotated
-import io
-import torch
-import base64
-from PIL import Image
-import numpy as np
-from fastapi import FastAPI, Body, HTTPException, Header
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
-from googletrans import Translator
+"""YOLOv8 object detection demo (graduation project, Mohamed Ibrahem).
 
-class ImageFilePath(BaseModel):
+POST /predict takes a base64 image and returns the annotated image plus the
+detected class names. Pass `accept-language: ar` for Arabic class names.
+"""
+import base64
+import io
+
+import numpy as np
+from fastapi import Body, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from PIL import Image
+from pydantic import BaseModel
+from ultralytics import YOLO
+
+from page import HTML_PAGE
+
+MODEL_PATH = "yolov8n.pt"
+
+app = FastAPI(title="YOLOv8 Object Detection API", version="1.0.0")
+
+model = YOLO(MODEL_PATH)
+
+ARABIC = {
+    "person": "شخص", "bicycle": "دراجة هوائية", "car": "سيارة", "motorcycle": "دراجة نارية",
+    "airplane": "طائرة", "bus": "أتوبيس", "train": "قطار", "truck": "شاحنة", "boat": "قارب",
+    "traffic light": "إشارة مرور", "fire hydrant": "صنبور حريق", "stop sign": "علامة توقف",
+    "parking meter": "عداد انتظار", "bench": "مقعد", "bird": "طائر", "cat": "قطة",
+    "dog": "كلب", "horse": "حصان", "sheep": "خروف", "cow": "بقرة", "elephant": "فيل",
+    "bear": "دب", "zebra": "حمار وحشي", "giraffe": "زرافة", "backpack": "حقيبة ظهر",
+    "umbrella": "شمسية", "handbag": "شنطة يد", "tie": "ربطة عنق", "suitcase": "حقيبة سفر",
+    "frisbee": "قرص طائر", "skis": "تزلج", "snowboard": "لوح تزلج", "sports ball": "كرة",
+    "kite": "طائرة ورقية", "baseball bat": "مضرب بيسبول", "baseball glove": "قفاز بيسبول",
+    "skateboard": "لوح تزلج", "surfboard": "لوح ركوب الأمواج", "tennis racket": "مضرب تنس",
+    "bottle": "زجاجة", "wine glass": "كوب نبيذ", "cup": "كوب", "fork": "شوكة",
+    "knife": "سكينة", "spoon": "ملعقة", "bowl": "طبق", "banana": "موزة", "apple": "تفاحة",
+    "sandwich": "ساندوتش", "orange": "برتقالة", "broccoli": "بروكلي", "carrot": "جزر",
+    "hot dog": "هوت دوج", "pizza": "بيتزا", "donut": "دونات", "cake": "تورتة",
+    "chair": "كرسي", "couch": "كنبة", "potted plant": "نبات", "bed": "سرير",
+    "dining table": "طربيزة", "toilet": "حمام", "tv": "تليفزيون", "laptop": "لابتوب",
+    "mouse": "ماوس", "remote": "ريموت", "keyboard": "كيبورد", "cell phone": "موبايل",
+    "microwave": "ميكروويف", "oven": "فرن", "toaster": "محمصة", "sink": "حوض",
+    "refrigerator": "ثلاجة", "book": "كتاب", "clock": "ساعة", "vase": "فازة",
+    "scissors": "مقص", "teddy bear": "دبدوب", "hair drier": "سيشوار", "toothbrush": "فرشاة أسنان",
+}
+
+
+class ImagePayload(BaseModel):
     image_data: str
 
-app = FastAPI()
 
-translator = Translator()
-
-async def read_image(image_data: str) -> Image.Image:
+def decode_image(image_data: str) -> Image.Image:
+    raw = image_data.split(",", 1)[-1] if image_data.startswith("data:") else image_data
     try:
-        image_bytes = base64.b64decode(image_data)
-        img = Image.open(io.BytesIO(image_bytes))
-        if img.mode != 'RGB':
-            img = img.convert('RGB')
-        return img
-    except Exception as e:
-        raise HTTPException(status_code=400, detail="Error reading image: unsupported image format or empty")
-
-async def predict(img: Image, accept_language: str = Header(None)):
-    def encode_image(predicted_img):
-        image = Image.fromarray(predicted_img)
-        buffer = io.BytesIO()
-        image.save(buffer, format='JPEG')
-        buffer.seek(0)
-        encoded_img = base64.b64encode(buffer.read()).decode('utf-8')
-        return encoded_img
-
-    if img.mode != 'RGB':
-        img = img.convert('RGB')
-
-    image_np = np.array(img)
-
-    model = YOLO('yolov8n.pt')
-
-    result = model.predict(image_np, imgsz=640, conf=0.5, save=False)
-
-    if result is None:  
-        return encode_image(ploted_image), 
-
-    classes = result[0].names
-    predictions = result[0].boxes.cls
-
-    ploted_image = result[0].plot()
-
-    if len(predictions) == 0:
-        if accept_language.lower() == "ar":
-            return encode_image(ploted_image), "لم يتم العثور على معلومات" 
-        else:
-            return encode_image(ploted_image), "No information found"  
-
-    class_names_list = []
-    for n in predictions:
-        class_name = classes[int(n)]
-        if accept_language.lower() == "ar":
-            arabic_translation = translator.translate(class_name, src='en', dest='ar').text
-            class_names_list.append(f"{arabic_translation}")
-        else:
-            class_names_list.append(class_name)
-
-    return encode_image(predicted_img=ploted_image), class_names_list
-
-@app.post('/predict')
-async def yolo_model_prediction(image_file_path: Annotated[ImageFilePath, Body(embed=False)], accept_language: str = Header(None)):
-    try:
-        img = await read_image(image_file_path.image_data)
-        if img is None:
-            raise HTTPException(status_code=400, detail="Image format not supported or empty")
-        prediction_result = await predict(img, accept_language)
-        content = {
-            "class_names": prediction_result[1],
-            "image_data": prediction_result[0]
-        }
-        return JSONResponse(status_code=200, content=content)
-
-    except HTTPException as e:
-        return JSONResponse(status_code=e.status_code, content={"cause": 400, "message": e.detail})
-
-    except Exception as e:
-        return JSONResponse(
-            status_code=400,
-            content={"cause": 400, "message": str(e)}
-        )
-
-if __name__ == '__main__':
-    import uvicorn
-    uvicorn.run('app:app', host='0.0.0.0', port=8000, reload=True)
+        img = Image.open(io.BytesIO(base64.b64decode(raw)))
+        return img.convert("RGB")
+    except Exception:
+        raise HTTPException(status_code=400, detail="Could not read the image: unsupported format or empty data")
 
 
+def encode_image(array: np.ndarray) -> str:
+    buf = io.BytesIO()
+    Image.fromarray(array).save(buf, format="JPEG", quality=90)
+    return base64.b64encode(buf.getvalue()).decode("utf-8")
 
-# uvicorn modelar-en:app --host 0.0.0.0 --port 8000
+
+def run_detection(img: Image.Image, arabic: bool):
+    result = model.predict(np.array(img), imgsz=640, conf=0.5, save=False, verbose=False)[0]
+    annotated = encode_image(result.plot()[:, :, ::-1])
+    names = result.names
+    labels = []
+    for cls in result.boxes.cls.tolist():
+        name = names[int(cls)]
+        labels.append(ARABIC.get(name, name) if arabic else name)
+    if not labels:
+        labels = ["لم يتم العثور على أجسام" if arabic else "No objects detected"]
+    return labels, annotated
+
+
+def wants_arabic(accept_language, lang):
+    if lang:
+        return lang.lower().startswith("ar")
+    return bool(accept_language) and accept_language.lower().startswith("ar")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "model": MODEL_PATH, "classes": len(model.names)}
+
+
+@app.post("/predict")
+def predict(payload: ImagePayload = Body(embed=False), accept_language: str = Header(None), lang: str = None):
+    img = decode_image(payload.image_data)
+    labels, annotated = run_detection(img, wants_arabic(accept_language, lang))
+    return JSONResponse(status_code=200, content={"class_names": labels, "image_data": annotated})
+
+
+@app.get("/sample")
+def sample(lang: str = None):
+    """Run the model on the bundled sample photo (a bus at a stop)."""
+    with open("sample.jpg", "rb") as fh:
+        img = Image.open(io.BytesIO(fh.read())).convert("RGB")
+    labels, annotated = run_detection(img, wants_arabic(None, lang))
+    return JSONResponse(status_code=200, content={"class_names": labels, "image_data": annotated})
+
+
+@app.get("/sample.jpg", include_in_schema=False)
+def sample_image():
+    return FileResponse("sample.jpg", media_type="image/jpeg")
+
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    return HTML_PAGE

@@ -1,8 +1,8 @@
-ultralytics
-torch
-Pillow
-numpy
-fastapi
-pydantic
-googletrans==4.0.0-rc1
-uvicorn
+# torch and torchvision are installed from the CPU wheel index by the build command
+# (see render.yaml), so this file only lists what comes from PyPI.
+ultralytics==8.4.246
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+pillow==12.3.0
+numpy==2.2.6
+python-multipart==0.0.32
