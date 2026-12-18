@@ -2,19 +2,22 @@
 
 Real-time object detection with YOLOv8, FastAPI and OpenCV, from my CS graduation project at HTI.
 
-**Live demo:** https://gradprojectyolov8-aren.onrender.com
+**Live demo:** https://gradprojectyolov8-aren.pages.dev/live - the model runs in the browser (onnxruntime-web),
+so detection happens on your device and no photo is uploaded. The first visit downloads the model, about
+13 MB, and the browser caches it after that.
 
-Free Render hosting, so the service sleeps when idle: the first load can take about a minute while it wakes up.
+Open the demo and either point the camera at something, upload a photo or press "Try the sample photo":
+the model draws a box around every object it finds and lists the class names. The language switch flips the
+labels between English and Arabic.
 
-Open the demo, upload a photo (or press "Try the sample photo") and the model draws a box around every
-object it finds and lists the class names. The language selector switches the labels between English
-and Arabic.
+The FastAPI service behind it is at https://gradprojectyolov8-aren.onrender.com - free Render hosting, so it
+sleeps when idle and the first request can take about a minute while it wakes up. The browser demo only
+falls back to it if the model fails to load.
 
-**Live camera:** [/live](https://gradprojectyolov8-aren.onrender.com/live) opens the camera and draws the
-boxes on the video as things move, on a laptop or a phone (front/back camera switch). There the model runs
-inside the browser with onnxruntime-web (640x640 on WebGPU, 416x416 on the CPU runtime), so the frames
-never leave the device and nothing is sent to the server while it runs; the page only fetches the model
-file once. If the camera is refused or missing, the page falls back to the same upload flow.
+**In the browser:** the camera view draws the boxes on the video as things move, on a laptop or a phone
+(front/back camera switch), with onnxruntime-web at 640x640 on WebGPU and 416x416 on the CPU runtime. Frames
+never leave the device, the page only fetches the model file once, and if the camera is refused or missing
+it falls back to the same upload flow.
 
 ## Endpoints
 
