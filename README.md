@@ -2,6 +2,8 @@
 
 Real-time object detection with YOLOv8, FastAPI and OpenCV, from my CS graduation project at HTI.
 
+![The Arabic live page with detection boxes](docs/preview.png)
+
 **Live demo:** https://gradprojectyolov8-aren.pages.dev/live - the model runs in the browser (onnxruntime-web),
 so detection happens on your device and no photo is uploaded. The first visit downloads the model, about
 13 MB, and the browser caches it after that.
